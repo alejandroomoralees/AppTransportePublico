@@ -68,9 +68,9 @@ una fila, hazlo en la propia hoja.
 | Tren → Cercanías de Cádiz (C1, C1a) | `data/cercanias-cadiz.json` | GTFS de Cercanías de Renfe (núcleo 31, líneas C) | ✅ |
 | Tren → Cercanías de Madrid | `data/cercanias-madrid.json` | GTFS de Cercanías de Renfe (núcleo 10T) | ✅ C1–C5, C7–C10; variantes C4a/b y C8a/b |
 | Tren → Rodalies de Catalunya | `data/rodalies-catalunya.json` | GTFS de Cercanías de Renfe (núcleo 51T) | ✅ 19 rutas/variantes, 203 paradas |
-| Autobús → Interurbanos de Madrid | `data/interurbanos-madrid.json` | GTFS del CRTM | ✅ 324 rutas, 6.485 paradas |
-| Autobús → Autobuses urbanos de Madrid | `data/urbano-madrid.json` | GTFS del CRTM | ✅ 108 rutas, 3.032 paradas |
-| Autobús → EMT Madrid | `data/emt-madrid.json` | GTFS de EMT | ✅ 235 rutas, 4.932 paradas |
+| Autobús → Interurbanos de Madrid | `data/interurbanos-madrid.json` | GTFS del CRTM | ✅ 332 rutas, 6.629 paradas |
+| Autobús → Autobuses urbanos de Madrid | `data/urbano-madrid.json` | GTFS del CRTM | ✅ 107 rutas, 2.993 paradas |
+| Autobús → EMT Madrid | `data/emt-madrid.json` | GTFS de EMT | ✅ 238 rutas, 4.939 paradas |
 | Autobús → Autobús de Cádiz (urbano) | `data/urbano-cadiz.json` | Línea 1: coordenadas a mano. Líneas 2, 3, 5 y 7: orden y códigos de parada de las fichas del Ayuntamiento ([2](https://turismo.cadiz.es/es/como-moverse-por-la-ciudad/l%C3%ADnea-2), [3](https://turismo.cadiz.es/es/como-moverse-por-la-ciudad/l%C3%ADnea-3), [5](https://turismo.cadiz.es/es/node/490), [7](https://turismo.cadiz.es/es/como-moverse-por-la-ciudad/l%C3%ADnea-7)); coordenadas de las paradas de [OpenStreetMap](https://www.openstreetmap.org/copyright) (ODbL) | ✅ líneas 1, 2, 3, 5 y 7 · km aproximados; no hay GTFS público |
 | Metro → Metro de Madrid | `data/madrid-metro.json` | GTFS del CRTM; la línea 3 se conserva del conjunto manual anterior porque el feed no contiene viajes para ella | ✅ líneas 1–12 y R |
 | Metro → TMB Barcelona | `data/tmb-barcelona-metro.json` | GTFS de TMB, tipos de ruta 1 (metro) y 7 (funicular) | ✅ 10 líneas de metro y funicular FM |
@@ -78,6 +78,11 @@ una fila, hazlo en la propia hoja.
 | Resto de operadores | — | Sin datos todavía | km manuales |
 
 Los km se calculan siguiendo el trazado real de la línea cuando el GTFS permite ajustarlo. Los datos manuales o los sentidos con un trazado ambiguo se marcan como aproximados.
+
+Para situar cada parada en el trazado, `scripts/gtfs_lib.py` elige a la vez para todas las paradas
+la combinación de puntos que respeta su orden y las deja más cerca del trazado. Si la línea pasa
+dos veces junto a una parada (bucles, ida y vuelta por la misma calle), se queda con la primera
+pasada salvo que la posterior quede claramente más cerca.
 
 ### Regenerar Consorcio Bahía de Cádiz
 
@@ -139,7 +144,9 @@ las distancias entre paradas y marca esos sentidos como aproximados.
 ### Regenerar autobuses de Madrid
 
 ```bash
-# Cada carpeta contiene un GTFS del operador correspondiente:
+# Cada carpeta (o .zip) contiene un GTFS del operador correspondiente. Copias recientes en
+# Mobility Database: https://files.mobilitydatabase.org/mdb-791/latest.zip (interurbanos),
+# mdb-2820 (urbanos del CRTM) y mdb-793 (EMT).
 python3 scripts/build_madrid_buses.py gtfs_interurbanomadrid data/interurbanos-madrid.json
 python3 scripts/build_madrid_buses.py gtfs_urbanomadrid data/urbano-madrid.json
 python3 scripts/build_madrid_buses.py gtfs_emtmadrid data/emt-madrid.json
