@@ -485,19 +485,33 @@ function render() {
     const ruta = t.origen ? `${escapeHtml(t.origen)} → ${escapeHtml(t.destino)}` : escapeHtml(t.tipo);
     const kmTxt = t.km === null ? "km sin indicar" : (t.aprox ? "≈ " : "") + t.km.toFixed(1).replace(".", ",") + " km";
     const marca = t.sync === true ? ' · <span class="ok">✓ en Sheets</span>'
-                : t.sync === false ? ' · <span class="warn">⏳ pendiente</span>' : "";
+                : t.sync === false ? ' · <span class="warn">pendiente</span>' : "";
+    const icono = ICONOS_TIPO[t.tipo]
+      ? `<img class="trip-icon" src="${ICONOS_TIPO[t.tipo]}" alt="" aria-hidden="true">`
+      : `<span class="trip-icon trip-icon-otro" aria-hidden="true">${SVG_OTRO}</span>`;
     return `<div class="trip">
-      <div class="trip-head"><span>${badge}${escapeHtml(t.ciudad)}</span><span>${fecha}</span></div>
-      <div class="trip-sub">${ruta}</div>
-      <div class="trip-sub">${kmTxt} · espera ${t.espera} min · trayecto ${t.trayecto} min${marca}</div>
-      <div class="actions"><span></span>
-        <button class="ghost danger" data-del="${t.id}" type="button">Eliminar</button></div>
+      ${icono}
+      <div class="trip-body">
+        <div class="trip-head"><span class="trip-title">${badge}${escapeHtml(t.ciudad)}</span><span class="trip-date">${fecha}</span></div>
+        <div class="trip-sub">${ruta}</div>
+        <div class="trip-foot">
+          <span class="trip-sub">${kmTxt} · espera ${t.espera} min · trayecto ${t.trayecto} min${marca}</span>
+          <button class="trip-del" data-del="${escapeHtml(t.id)}" type="button" aria-label="Eliminar este trayecto">Eliminar</button>
+        </div>
+      </div>
     </div>`;
   }).join("");
 }
 
+const ICONOS_TIPO = {
+  "Autobús": "icons/transport/bus.png", "Tranvía": "icons/transport/tram.png",
+  "Metro": "icons/transport/metro.png", "Tren": "icons/transport/train.png",
+};
+const SVG_OTRO = '<svg viewBox="0 0 30 30"><circle cx="7" cy="15" r="2.6"/><circle cx="15" cy="15" r="2.6"/><circle cx="23" cy="15" r="2.6"/></svg>';
+
 el.historial.addEventListener("click", (ev) => {
-  const id = ev.target.dataset && ev.target.dataset.del;
+  const boton = ev.target.closest("[data-del]");
+  const id = boton && boton.dataset.del;
   if (!id) return;
   if (confirm("¿Eliminar este trayecto?")) {
     escribir(leer().filter((t) => String(t.id) !== id));
@@ -527,6 +541,19 @@ $("exportar").addEventListener("click", () => {
   a.click();
   setTimeout(() => URL.revokeObjectURL(a.href), 1000);
 });
+
+/* ---------- Interfaz ---------- */
+
+// Barra de navegación al estilo iOS: el título grande se recoge en la barra al desplazarse.
+{
+  const barra = $("navbar"), titulo = $("titulo");
+  if (barra && titulo && "IntersectionObserver" in window) {
+    new IntersectionObserver(([e]) => barra.classList.toggle("compacta", !e.isIntersecting),
+      { rootMargin: "-44px 0px 0px 0px" }).observe(titulo);
+  }
+}
+// En iOS Safari, :active solo se aplica si hay algún manejador de toque.
+document.addEventListener("touchstart", () => {}, { passive: true });
 
 /* ---------- Arranque ---------- */
 

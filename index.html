@@ -6,182 +6,317 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta name="apple-mobile-web-app-title" content="Trayectos">
-<meta name="theme-color" content="#0b5fff">
+<meta name="color-scheme" content="light dark">
+<meta name="theme-color" content="#f2f2f7" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#000000" media="(prefers-color-scheme: dark)">
 <link rel="manifest" href="manifest.json">
 <link rel="apple-touch-icon" href="icon-192.png">
 <title>Mis trayectos</title>
 <style>
+  /* Colores del sistema de iOS (claro / oscuro) */
   :root {
-    --bg: #f2f2f7; --card: #ffffff; --text: #1c1c1e; --muted: #6e6e73;
-    --line: #d1d1d6; --accent: #0b5fff; --accent-text: #ffffff; --danger: #d70015;
+    color-scheme: light dark;
+    --bg: #f2f2f7;                       /* systemGroupedBackground */
+    --group: #ffffff;                    /* secondarySystemGroupedBackground */
+    --label: #000000;
+    --label-2: rgba(60, 60, 67, .6);     /* secondaryLabel */
+    --label-3: rgba(60, 60, 67, .3);     /* tertiaryLabel */
+    --sep: rgba(60, 60, 67, .29);        /* separator */
+    --fill: rgba(118, 118, 128, .12);    /* tertiarySystemFill */
+    --pressed: #d1d1d6;                  /* systemGray4: fila pulsada */
+    --bar: rgba(249, 249, 249, .8);      /* barra de navegación translúcida */
+    --blue: #007aff; --red: #ff3b30; --green: #34c759; --orange: #ff9500; --gray: #8e8e93;
+    --chevron-updown: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='16' viewBox='0 0 10 16'%3E%3Cpath d='M1.5 5.5 5 2l3.5 3.5M1.5 10.5 5 14l3.5-3.5' fill='none' stroke='%233c3c43' stroke-opacity='.45' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+    --chevron-right: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='8' height='14' viewBox='0 0 8 14'%3E%3Cpath d='m1.5 1.5 5 5.5-5 5.5' fill='none' stroke='%233c3c43' stroke-opacity='.3' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+    --rounded: ui-rounded, "SF Pro Rounded", -apple-system, system-ui, sans-serif;
   }
   @media (prefers-color-scheme: dark) {
-    :root { --bg: #000; --card: #1c1c1e; --text: #f2f2f7; --muted: #98989f;
-            --line: #38383a; --accent: #4c8dff; --accent-text: #fff; --danger: #ff453a; }
+    :root {
+      --bg: #000000; --group: #1c1c1e; --label: #ffffff;
+      --label-2: rgba(235, 235, 245, .6); --label-3: rgba(235, 235, 245, .3);
+      --sep: rgba(84, 84, 88, .65); --fill: rgba(118, 118, 128, .24); --pressed: #3a3a3c;
+      --bar: rgba(22, 22, 23, .8);
+      --blue: #0a84ff; --red: #ff453a; --green: #30d158; --orange: #ff9f0a; --gray: #8e8e93;
+      --chevron-updown: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='16' viewBox='0 0 10 16'%3E%3Cpath d='M1.5 5.5 5 2l3.5 3.5M1.5 10.5 5 14l3.5-3.5' fill='none' stroke='%23ebebf5' stroke-opacity='.45' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+      --chevron-right: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='8' height='14' viewBox='0 0 8 14'%3E%3Cpath d='m1.5 1.5 5 5.5-5 5.5' fill='none' stroke='%23ebebf5' stroke-opacity='.3' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+    }
   }
+
   * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
-  html, body { margin: 0; background: var(--bg); color: var(--text);
-    font: 16px/1.4 -apple-system, BlinkMacSystemFont, "SF Pro Text", system-ui, sans-serif; }
-  body { padding: env(safe-area-inset-top) 0 calc(env(safe-area-inset-bottom) + 24px); }
-  main { max-width: 560px; margin: 0 auto; padding: 16px; }
-  h1 { font-size: 28px; margin: 8px 0 16px; }
-  h2 { font-size: 18px; margin: 28px 0 10px; }
-  .card { background: var(--card); border-radius: 14px; padding: 4px 16px; margin-bottom: 12px; }
-  label { display: block; padding: 12px 0; border-bottom: 1px solid var(--line); }
-  label:last-child { border-bottom: 0; }
-  label > span { display: block; font-size: 13px; color: var(--muted); margin-bottom: 4px; }
-  select, input {
-    width: 100%; font: inherit; color: var(--text); background: transparent;
-    border: 0; padding: 6px 0; outline: none; -webkit-appearance: none; appearance: none;
-    border-radius: 0;
-  }
-  select { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8'%3E%3Cpath d='M1 1l5 5 5-5' fill='none' stroke='%236e6e73' stroke-width='2'/%3E%3C/svg%3E");
-    background-repeat: no-repeat; background-position: right 2px center; padding-right: 22px; }
-  .transport-field { min-width: 0; width: 100%; margin: 0; padding: 12px 0; border: 0; border-bottom: 1px solid var(--line); }
-  .transport-field legend { padding: 0; margin-bottom: 6px; font-size: 13px; color: var(--muted); }
-  .transport-grid { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 8px; }
-  .transport-option { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px;
-    min-width: 0; min-height: 90px; padding: 6px 2px; border: 1px solid var(--line); border-radius: 12px;
-    background: transparent; color: var(--muted); cursor: pointer; touch-action: manipulation; }
-  .transport-option img { display: block; width: 58px; height: 58px; object-fit: contain; }
-  .transport-option svg { width: 34px; height: 34px; fill: none; stroke: currentColor; stroke-width: 2;
-    stroke-linecap: round; stroke-linejoin: round; }
-  .transport-name { color: inherit; font-size: 10px; line-height: 1.15; text-align: center; }
-  .transport-option[aria-pressed="true"] { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 10%, var(--card)); color: var(--accent); }
-  .transport-option:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
   [hidden] { display: none !important; }
-  select:disabled, input:disabled { opacity: .4; }
-  .row { display: flex; gap: 16px; }
-  .row label { flex: 1; }
-  .result { text-align: center; padding: 14px 0; }
-  .result b { font-size: 34px; display: block; }
-  .result small { color: var(--muted); }
-  button { font: inherit; border: 0; border-radius: 12px; padding: 14px; width: 100%; cursor: pointer; }
-  .primary { background: var(--accent); color: var(--accent-text); font-weight: 600; }
-  .primary:disabled { opacity: .35; }
-  .ghost { background: transparent; color: var(--accent); padding: 10px; width: auto; }
-  .danger { color: var(--danger); }
-  .stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-bottom: 8px; }
-  .stat { background: var(--card); border-radius: 12px; padding: 12px 8px; text-align: center; }
-  .stat b { display: block; font-size: 20px; }
-  .stat small { color: var(--muted); font-size: 12px; }
-  .trip { padding: 12px 0; border-bottom: 1px solid var(--line); }
-  .trip:last-child { border-bottom: 0; }
-  .trip-head { display: flex; justify-content: space-between; gap: 8px; font-weight: 600; }
-  .trip-sub { color: var(--muted); font-size: 14px; margin-top: 2px; }
-  .badge { display: inline-block; min-width: 42px; text-align: center; padding: 1px 7px; border-radius: 6px;
-    font-size: 13px; font-weight: 700; color: #fff; margin-right: 6px; }
-  .actions { display: flex; justify-content: space-between; margin-top: 8px; }
-  .hint { color: var(--muted); font-size: 14px; padding: 12px 0; }
-  .sync-line { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 8px 0; }
-  .sync-line span { font-size: 14px; }
-  details { border-top: 1px solid var(--line); padding: 6px 0 4px; }
-  summary { color: var(--accent); padding: 8px 0; cursor: pointer; }
-  .ok { color: #1a8f3c; } .warn { color: var(--danger); }
-  .error { color: var(--danger); font-size: 14px; padding: 8px 0; }
+  html { background: var(--bg); -webkit-text-size-adjust: 100%; }
+  body {
+    margin: 0; background: var(--bg); color: var(--label);
+    font: 17px/1.3 -apple-system, BlinkMacSystemFont, "SF Pro Text", system-ui, sans-serif;
+    letter-spacing: -0.41px;
+    padding: env(safe-area-inset-top) env(safe-area-inset-right) calc(env(safe-area-inset-bottom) + 32px) env(safe-area-inset-left);
+  }
+  main { max-width: 600px; margin: 0 auto; padding: 0 16px; }
+  .visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+
+  /* Barra de navegación: aparece translúcida al desplazar bajo el título grande */
+  .navbar {
+    position: fixed; top: 0; left: 0; right: 0; z-index: 10;
+    padding-top: env(safe-area-inset-top); height: calc(44px + env(safe-area-inset-top));
+    display: flex; align-items: center; justify-content: center;
+    pointer-events: none; transition: background-color .2s, box-shadow .2s;
+  }
+  .navbar-title { font-size: 17px; font-weight: 600; opacity: 0; transition: opacity .2s; }
+  .navbar.compacta {
+    background: var(--bar); box-shadow: 0 0.5px 0 var(--sep);
+    -webkit-backdrop-filter: saturate(180%) blur(20px); backdrop-filter: saturate(180%) blur(20px);
+  }
+  .navbar.compacta .navbar-title { opacity: 1; }
+  @media (prefers-reduced-motion: reduce) { .navbar, .navbar-title { transition: none; } }
+
+  h1 { font-size: 34px; line-height: 41px; font-weight: 700; letter-spacing: 0.37px; margin: 52px 0 10px; }
+  h2 { font-size: 22px; line-height: 28px; font-weight: 700; letter-spacing: 0.35px; margin: 32px 0 8px; }
+
+  /* Secciones agrupadas (inset grouped) y filas */
+  .group { background: var(--group); border-radius: 10px; overflow: hidden; margin: 0 0 20px; position: relative; }
+  .group > * { position: relative; }
+  /* Separador entre filas visibles, sangrado como en iOS */
+  .group > :not([hidden]) ~ :not([hidden])::before {
+    content: ""; position: absolute; top: 0; left: 16px; right: 0;
+    border-top: 0.5px solid var(--sep);
+  }
+  .group > .trip:not([hidden]) ~ .trip:not([hidden])::before { left: 60px; }
+
+  .row { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 44px; padding: 6px 16px; margin: 0; }
+  .row > span:first-child { flex: none; }
+  .stack { display: block; padding: 8px 16px 6px; min-height: 44px; }
+  .stack > span:first-child { display: block; font-size: 13px; line-height: 18px; letter-spacing: -0.08px; color: var(--label-2); }
+
+  input, select { font: inherit; letter-spacing: inherit; color: var(--label); margin: 0; border: 0; outline: none; border-radius: 0; background: transparent; -webkit-appearance: none; appearance: none; }
+  input::placeholder { color: var(--label-3); }
+  input::-webkit-outer-spin-button, input::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
+  input[type="number"] { -moz-appearance: textfield; }
+
+  .row input { flex: 1; min-width: 0; text-align: right; padding: 5px 0; }
+  .stack input, .stack select { display: block; width: 100%; padding: 2px 0 4px; }
+  select { cursor: pointer; padding-right: 22px !important; background: var(--chevron-updown) no-repeat right 2px center; text-overflow: ellipsis; }
+  select:disabled { color: var(--label-3); cursor: default; }
+  input:disabled { color: var(--label-3); }
+
+  /* Selector de fecha compacto (píldora gris) */
+  .row input[type="date"] {
+    flex: none; text-align: center; padding: 6px 11px; border-radius: 8px; background: var(--fill);
+    min-height: 34px; line-height: 22px;
+  }
+  .row input[type="date"]::-webkit-date-and-time-value { text-align: center; }
+
+  /* Campo numérico con unidad a la derecha */
+  .unit { display: flex; align-items: baseline; justify-content: flex-end; gap: 4px; flex: 1; min-width: 0; }
+  .unit input { flex: 1; min-width: 0; }
+  .unit small { font-size: 17px; color: var(--label-2); }
+
+  /* Tipo de transporte: iconos como en la fila de apps de iOS */
+  .transport-field { border: 0; margin: 0; padding: 14px 10px 12px; min-width: 0; }
+  .transport-grid { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 4px; }
+  .transport-option {
+    display: flex; flex-direction: column; align-items: center; gap: 6px; min-width: 0;
+    padding: 4px 0; border: 0; background: none; color: var(--label); cursor: pointer;
+    font: inherit; touch-action: manipulation;
+  }
+  .transport-option img, .transport-otro {
+    display: block; width: 54px; height: 54px; border-radius: 13px; object-fit: cover;
+    box-shadow: 0 0 0 0 var(--blue); transition: box-shadow .15s, transform .15s;
+  }
+  .transport-otro { display: grid; place-items: center; background: linear-gradient(#a2a2a7, #8e8e93); color: #fff; }
+  .transport-otro svg { width: 30px; height: 30px; fill: currentColor; }
+  .transport-name { font-size: 12px; line-height: 16px; letter-spacing: 0; color: var(--label-2); text-align: center; }
+  .transport-option:active img, .transport-option:active .transport-otro { transform: scale(.94); }
+  .transport-option[aria-pressed="true"] img,
+  .transport-option[aria-pressed="true"] .transport-otro { box-shadow: 0 0 0 2px var(--group), 0 0 0 4.5px var(--blue); }
+  .transport-option[aria-pressed="true"] .transport-name { color: var(--blue); font-weight: 600; }
+  .transport-option:focus-visible { outline: none; }
+  .transport-option:focus-visible .transport-name { text-decoration: underline; }
+  @media (prefers-reduced-motion: reduce) { .transport-option img, .transport-otro { transition: none; } }
+
+  /* Distancia calculada */
+  .result { text-align: center; padding: 14px 16px 12px; }
+  .result b { display: block; font: 700 40px/46px var(--rounded); letter-spacing: 0; font-variant-numeric: tabular-nums; }
+  .result small { display: block; font-size: 13px; color: var(--label-2); letter-spacing: -0.08px; }
+  .error { color: var(--red); font-size: 13px; line-height: 18px; letter-spacing: -0.08px; margin: -12px 16px 20px; }
+
+  /* Botones */
+  button { font: inherit; letter-spacing: inherit; cursor: pointer; }
+  .primary {
+    display: block; width: 100%; height: 50px; border: 0; border-radius: 12px;
+    background: var(--blue); color: #fff; font-weight: 600; transition: opacity .1s;
+  }
+  .primary:active { opacity: .7; }
+  .ghost { border: 0; background: none; color: var(--blue); padding: 8px 0; }
+  .ghost:active { opacity: .4; }
+  .row-button {
+    display: block; width: 100%; min-height: 44px; padding: 11px 16px; text-align: left;
+    border: 0; background: var(--group); color: var(--blue);
+  }
+  .row-button:active { background: var(--pressed); }
+  .danger { color: var(--red); }
+  :focus-visible { outline: 2px solid var(--blue); outline-offset: 2px; }
+
+  /* Resumen: tres cifras en una sección, como en Salud/Fitness */
+  .stats { display: grid; grid-template-columns: repeat(3, 1fr); }
+  .stat { padding: 12px 8px 11px; text-align: center; }
+  .stat + .stat { box-shadow: inset 0.5px 0 0 var(--sep); }
+  .group.stats > .stat::before { content: none; }
+  .stat b { display: block; font: 600 28px/34px var(--rounded); letter-spacing: 0; font-variant-numeric: tabular-nums; }
+  .stat small { font-size: 13px; color: var(--label-2); letter-spacing: -0.08px; }
+
+  /* Historial */
+  .trip { display: grid; grid-template-columns: 32px 1fr; gap: 12px; padding: 11px 16px; }
+  .trip-icon { width: 32px; height: 32px; border-radius: 8px; object-fit: cover; margin-top: 1px; }
+  .trip-icon-otro { display: grid; place-items: center; background: linear-gradient(#a2a2a7, #8e8e93); color: #fff; }
+  .trip-icon-otro svg { width: 18px; height: 18px; fill: currentColor; }
+  .trip-body { min-width: 0; }
+  .trip-head { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
+  .trip-title { font-weight: 600; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .trip-date { flex: none; font-size: 15px; color: var(--label-2); letter-spacing: -0.24px; }
+  .trip-sub { color: var(--label-2); font-size: 15px; line-height: 20px; letter-spacing: -0.24px; margin-top: 2px; }
+  .trip-foot { display: flex; justify-content: space-between; align-items: flex-end; gap: 8px; }
+  .trip-del { flex: none; border: 0; background: none; color: var(--red); font-size: 15px; letter-spacing: -0.24px; padding: 2px 0 0 8px; }
+  .trip-del:active { opacity: .4; }
+  .badge {
+    display: inline-block; min-width: 30px; padding: 1px 6px; margin-right: 6px; border-radius: 5px;
+    font: 700 13px/18px var(--rounded); letter-spacing: 0; text-align: center; vertical-align: 1px; color: #fff;
+  }
+  .hint { color: var(--label-2); font-size: 15px; text-align: center; padding: 22px 16px; }
+
+  /* Google Sheets */
+  .sync-line { display: flex; justify-content: space-between; align-items: center; gap: 12px; min-height: 44px; padding: 4px 16px; }
+  .sync-line > span { font-size: 15px; letter-spacing: -0.24px; color: var(--label-2); }
+  .sync-line > span:empty { display: none; }
+  .sync-line .ghost { flex: none; margin-left: auto; }
+  details > summary {
+    list-style: none; display: flex; align-items: center; justify-content: space-between;
+    min-height: 44px; padding: 0 16px; cursor: pointer;
+  }
+  details > summary::-webkit-details-marker { display: none; }
+  details > summary::after {
+    content: ""; width: 8px; height: 14px; background: var(--chevron-right) no-repeat center; transition: transform .2s;
+  }
+  details[open] > summary::after { transform: rotate(90deg); }
+  details > summary:active { background: var(--pressed); }
+  details > :not(summary) { position: relative; }
+  details > :not(summary)::before { content: ""; position: absolute; top: 0; left: 16px; right: 0; border-top: 0.5px solid var(--sep); }
+  @media (prefers-reduced-motion: reduce) { details > summary::after { transition: none; } }
+
+  .ok { color: var(--green) !important; }
+  .warn { color: var(--orange) !important; }
+  #error.warn, #cfgMsg.warn { color: var(--red) !important; }
 </style>
 </head>
 <body>
+<header class="navbar" id="navbar" aria-hidden="true"><span class="navbar-title">Mis trayectos</span></header>
 <main>
-  <h1>Mis trayectos</h1>
+  <h1 id="titulo">Mis trayectos</h1>
 
-  <form id="form" class="card" autocomplete="off">
-    <label><span>Fecha</span><input type="date" id="fecha" required></label>
-
-    <fieldset class="transport-field">
-      <legend>Tipo de transporte</legend>
-      <input type="hidden" id="tipo">
-      <div class="transport-grid" id="tipoOpciones" role="group" aria-label="Tipo de transporte">
-        <button class="transport-option" type="button" data-tipo="Autobús" aria-label="Autobús" aria-pressed="false">
-          <img src="icons/transport/bus.png" alt="" aria-hidden="true">
-          <span class="transport-name">Autobús</span>
-        </button>
-        <button class="transport-option" type="button" data-tipo="Tranvía" aria-label="Tranvía" aria-pressed="false">
-          <img src="icons/transport/tram.png" alt="" aria-hidden="true">
-          <span class="transport-name">Tranvía</span>
-        </button>
-        <button class="transport-option" type="button" data-tipo="Metro" aria-label="Metro" aria-pressed="false">
-          <img src="icons/transport/metro.png" alt="" aria-hidden="true">
-          <span class="transport-name">Metro</span>
-        </button>
-        <button class="transport-option" type="button" data-tipo="Tren" aria-label="Tren" aria-pressed="false">
-          <img src="icons/transport/train.png" alt="" aria-hidden="true">
-          <span class="transport-name">Tren</span>
-        </button>
-        <button class="transport-option" type="button" data-tipo="Otro" aria-label="Otro transporte" aria-pressed="false">
-          <svg viewBox="0 0 48 48" aria-hidden="true"><circle cx="24" cy="24" r="16"/><path d="M16 24h.1m8 0h.1m8 0h.1"/></svg>
-          <span class="transport-name">Otro</span>
-        </button>
-      </div>
-    </fieldset>
-
-    <label><span>Ciudad / operador</span>
-      <select id="ciudad" required disabled><option value="">Selecciona el tipo primero</option></select>
-    </label>
-
-    <label id="wrapOtro" hidden><span>Indica cuál</span>
-      <input type="text" id="otroTexto" placeholder="Ej. Bus urbano de Jerez">
-    </label>
-
-    <label id="wrapLinea"><span>Línea</span>
-      <select id="linea" disabled><option value="">—</option></select>
-    </label>
-
-    <label id="wrapLineaOtra" hidden><span>Línea (número o nombre)</span>
-      <input type="text" id="lineaOtra" placeholder="Ej. 5" autocapitalize="off" spellcheck="false">
-    </label>
-
-    <label id="wrapSentido"><span>Sentido</span>
-      <select id="sentido" disabled><option value="">—</option></select>
-    </label>
-
-    <label id="wrapOrigen"><span>Parada de origen</span>
-      <select id="origen" disabled><option value="">—</option></select>
-    </label>
-
-    <label id="wrapDestino"><span>Parada de destino</span>
-      <select id="destino" disabled><option value="">—</option></select>
-    </label>
-
-    <label id="wrapKmManual" hidden><span>Distancia (km)</span>
-      <input type="number" id="kmManual" inputmode="decimal" min="0" step="0.1" placeholder="0.0">
-    </label>
-
-    <div class="row">
-      <label><span>Espera (min)</span>
-        <input type="number" id="espera" inputmode="numeric" min="0" step="1" placeholder="0" required></label>
-      <label><span>Trayecto (min)</span>
-        <input type="number" id="trayecto" inputmode="numeric" min="0" step="1" placeholder="0" required></label>
+  <form id="form" autocomplete="off">
+    <div class="group">
+      <label class="row"><span>Fecha</span><input type="date" id="fecha" required></label>
     </div>
 
-    <div class="result" id="resultado" hidden><b id="kmTexto">—</b><small id="kmNota"></small></div>
+    <div class="group">
+      <fieldset class="transport-field">
+        <legend class="visually-hidden">Tipo de transporte</legend>
+        <input type="hidden" id="tipo">
+        <div class="transport-grid" id="tipoOpciones" role="group" aria-label="Tipo de transporte">
+          <button class="transport-option" type="button" data-tipo="Autobús" aria-label="Autobús" aria-pressed="false">
+            <img src="icons/transport/bus.png" alt="" aria-hidden="true">
+            <span class="transport-name">Autobús</span>
+          </button>
+          <button class="transport-option" type="button" data-tipo="Tranvía" aria-label="Tranvía" aria-pressed="false">
+            <img src="icons/transport/tram.png" alt="" aria-hidden="true">
+            <span class="transport-name">Tranvía</span>
+          </button>
+          <button class="transport-option" type="button" data-tipo="Metro" aria-label="Metro" aria-pressed="false">
+            <img src="icons/transport/metro.png" alt="" aria-hidden="true">
+            <span class="transport-name">Metro</span>
+          </button>
+          <button class="transport-option" type="button" data-tipo="Tren" aria-label="Tren" aria-pressed="false">
+            <img src="icons/transport/train.png" alt="" aria-hidden="true">
+            <span class="transport-name">Tren</span>
+          </button>
+          <button class="transport-option" type="button" data-tipo="Otro" aria-label="Otro transporte" aria-pressed="false">
+            <span class="transport-otro" aria-hidden="true"><svg viewBox="0 0 30 30"><circle cx="7" cy="15" r="2.6"/><circle cx="15" cy="15" r="2.6"/><circle cx="23" cy="15" r="2.6"/></svg></span>
+            <span class="transport-name">Otro</span>
+          </button>
+        </div>
+      </fieldset>
+    </div>
+
+    <div class="group">
+      <label class="stack"><span>Ciudad / operador</span>
+        <select id="ciudad" required disabled><option value="">Selecciona el tipo primero</option></select>
+      </label>
+
+      <label class="stack" id="wrapOtro" hidden><span>Indica cuál</span>
+        <input type="text" id="otroTexto" placeholder="Ej. Bus urbano de Jerez">
+      </label>
+
+      <label class="stack" id="wrapLinea"><span>Línea</span>
+        <select id="linea" disabled><option value="">—</option></select>
+      </label>
+
+      <label class="stack" id="wrapLineaOtra" hidden><span>Línea (número o nombre)</span>
+        <input type="text" id="lineaOtra" placeholder="Ej. 5" autocapitalize="off" spellcheck="false">
+      </label>
+
+      <label class="stack" id="wrapSentido"><span>Sentido</span>
+        <select id="sentido" disabled><option value="">—</option></select>
+      </label>
+
+      <label class="stack" id="wrapOrigen"><span>Parada de origen</span>
+        <select id="origen" disabled><option value="">—</option></select>
+      </label>
+
+      <label class="stack" id="wrapDestino"><span>Parada de destino</span>
+        <select id="destino" disabled><option value="">—</option></select>
+      </label>
+
+      <label class="row" id="wrapKmManual" hidden><span>Distancia</span>
+        <span class="unit"><input type="number" id="kmManual" inputmode="decimal" min="0" step="0.1" placeholder="0,0"><small>km</small></span>
+      </label>
+
+      <div class="result" id="resultado" hidden><b id="kmTexto">—</b><small id="kmNota"></small></div>
+    </div>
     <div class="error" id="error" hidden></div>
+
+    <div class="group">
+      <label class="row"><span>Espera</span>
+        <span class="unit"><input type="number" id="espera" inputmode="numeric" min="0" step="1" placeholder="0" required><small>min</small></span>
+      </label>
+      <label class="row"><span>Trayecto</span>
+        <span class="unit"><input type="number" id="trayecto" inputmode="numeric" min="0" step="1" placeholder="0" required><small>min</small></span>
+      </label>
+    </div>
   </form>
 
   <button class="primary" id="guardar" form="form" type="submit">Guardar trayecto</button>
 
   <h2>Resumen</h2>
-  <div class="stats">
+  <div class="group stats">
     <div class="stat"><b id="sViajes">0</b><small>trayectos</small></div>
     <div class="stat"><b id="sKm">0</b><small>km</small></div>
-    <div class="stat"><b id="sEspera">0</b><small>min espera</small></div>
+    <div class="stat"><b id="sEspera">0</b><small>min de espera</small></div>
   </div>
 
   <h2>Historial</h2>
-  <div class="card" id="historial"><div class="hint">Aún no hay trayectos guardados.</div></div>
+  <div class="group" id="historial"><div class="hint">Aún no hay trayectos guardados.</div></div>
 
   <h2>Google Sheets</h2>
-  <div class="card">
+  <div class="group">
     <div class="sync-line">
       <span id="syncEstado">—</span>
       <button class="ghost" id="sincronizarAhora" type="button">Sincronizar</button>
     </div>
     <details id="ajustes">
       <summary>Configuración</summary>
-      <label><span>URL de la aplicación web</span>
+      <label class="stack"><span>URL de la aplicación web</span>
         <input type="url" id="sheetUrl" placeholder="https://script.google.com/macros/s/…/exec"
                autocapitalize="off" autocorrect="off" spellcheck="false"></label>
-      <label><span>Token (el mismo que pusiste en el script)</span>
+      <label class="stack"><span>Token (el mismo que pusiste en el script)</span>
         <input type="text" id="sheetToken" autocapitalize="off" autocorrect="off" spellcheck="false"></label>
       <div class="sync-line">
         <span id="cfgMsg"></span>
@@ -190,9 +325,9 @@
     </details>
   </div>
 
-  <div class="actions">
-    <button class="ghost" id="exportar" type="button">Exportar CSV</button>
-    <button class="ghost danger" id="borrarTodo" type="button">Borrar todo</button>
+  <div class="group">
+    <button class="row-button" id="exportar" type="button">Exportar CSV</button>
+    <button class="row-button danger" id="borrarTodo" type="button">Borrar todos los trayectos</button>
   </div>
 </main>
 
