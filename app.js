@@ -7,7 +7,7 @@
 // Sin "data" => de momento el trayecto se registra sin línea/paradas y con km manuales.
 const CIUDADES = {
   "Autobús": [
-    { nombre: "Autobús de Cádiz", data: "data/urbano-cadiz.json" },   // urbano de Cádiz capital (solo línea 1; km aprox.)
+    { nombre: "Autobús de Cádiz", data: "data/urbano-cadiz.json" },   // urbano de Cádiz capital (líneas 1, 2, 3, 5 y 7; km aprox.)
     { nombre: "Consorcio Bahía de Cádiz", data: "data/bahia-cadiz.json" },
     { nombre: "TUSSAM Sevilla", data: "data/tussam-sevilla.json" },
     { nombre: "Interurbanos de Madrid", data: "data/interurbanos-madrid.json" },

@@ -1,5 +1,6 @@
 # Autobús urbano de Cádiz (Tranvía de Cádiz a San Fernando y Carraca).
-# No existe GTFS público: las coordenadas se tomaron a mano (Google/Apple Maps).
+# No existe GTFS público: línea 1 con coordenadas tomadas a mano (Google/Apple Maps);
+# líneas 2, 3, 5 y 7 con el orden oficial del Ayuntamiento y coordenadas de OpenStreetMap.
 # Los km se calculan sumando la distancia en línea recta entre paradas consecutivas (aproximados).
 #
 # Formato (campos separados por "|"):
@@ -59,69 +60,142 @@ sentido | 1 | 0 | ida-complejo-deportivo ida-telegrafia ida-estadio ida-balneari
 sentido | 1 | 1 | vta-plaza-espana vta-avda-puerto vta-puertas-tierra vta-avda-andalucia vta-comisaria vta-plaza-asdrubal vta-san-felipe vta-san-jose vta-residencia vta-balneario vta-estadio vta-telegrafia vta-cortadura vta-complejo-deportivo
 
 
-# ---- Líneas 5 y 7 ----
-# Paradas nuevas y orden de recorrido tomados de la ficha y los planos del operador.
-# Coordenadas de paradas nuevas son aproximadas; los km siguen siendo aproximados como en la línea 1.
-# Línea 5 (algunas salidas prolongan el recorrido hasta C.D. Elcano).
-parada | l5-plaza-sevilla | Plaza Sevilla | 36.53075 | -6.29105
-parada | l5-dique | Dique - Estación de Autobuses | 36.52970 | -6.28982
-parada | l5-cortes-ida | Avenida de las Cortes | 36.52795 | -6.28792
-parada | l5-centro-ida | Centro Comercial | 36.52552 | -6.28610
-parada | l5-huelva-ida | Avenida de Huelva | 36.52362 | -6.28461
-parada | l5-vicente | Vicente Aleixandre | 36.52191 | -6.28391
-parada | l5-guillen-ida | Guillén Moreno | 36.52015 | -6.28435
-parada | l5-portugal-ida | Avenida de Portugal | 36.51833 | -6.28512
-parada | l5-trille-ida | Trille | 36.51572 | -6.28482
-parada | l5-laguna-1 | La Laguna 1 | 36.51178 | -6.28273
-parada | l5-laguna-2 | La Laguna 2 | 36.50878 | -6.28079
-parada | l5-jimena | Jimena de la Frontera | 36.50325 | -6.27169
-parada | l5-ronda-1 | Ronda de Vigilancia 1 | 36.50194 | -6.26831
-parada | l5-ronda-2 | Ronda de Vigilancia 2 | 36.50106 | -6.26551
-parada | l5-azcarate-ida | Avenida Profesora Isabel Azcárate Ristori | 36.50053 | -6.26263
-parada | l5-zona-franca | Zona Franca | 36.50021 | -6.25850
-parada | l5-elcano | C.D. Elcano | 36.49870 | -6.25440
-parada | l5-azcarate-vta | Avenida Profesora Isabel Azcárate Ristori | 36.50036 | -6.26231
-parada | l5-algeciras | Algeciras | 36.50203 | -6.26782
-parada | l5-gta-zona-franca | Glorieta Zona Franca | 36.50384 | -6.27112
-parada | l5-loreto | Barrio de Loreto | 36.51228 | -6.28692
-parada | l5-cerro-moro | Cerro del Moro | 36.51071 | -6.28460
-parada | l5-trille-vta | Trille | 36.51496 | -6.28372
-parada | l5-portugal-vta | Avenida de Portugal | 36.51757 | -6.28422
-parada | l5-guillen-vta | Guillén Moreno | 36.51943 | -6.28371
-parada | l5-cibeles | Cibeles | 36.52143 | -6.28275
-parada | l5-huelva-vta | Avenida de Huelva | 36.52313 | -6.28384
-parada | l5-centro-vta | Centro Comercial | 36.52531 | -6.28566
-parada | l5-cortes-vta | Avenida de las Cortes | 36.52772 | -6.28751
-parada | l5-dique-vta | Dique - Estación de Autobuses | 36.52949 | -6.28930
-parada | l5-casa-mar | Casa del Mar | 36.53011 | -6.29002
+# ---- Líneas 2, 3, 5 y 7 ----
+# Orden de paradas y códigos oficiales: fichas del Ayuntamiento de Cádiz (turismo.cadiz.es,
+# páginas «Línea 2», «Línea 3», «Línea 5» y «Línea 7»), consultadas en diciembre de 2026.
+# Coordenadas: paradas de OpenStreetMap (© colaboradores de OpenStreetMap, ODbL), casadas por
+# código de parada y nombre. En algunos tramos el código de OSM va desplazado una unidad
+# respecto al oficial (p. ej. Puntales/Loreto/Lacave); ahí manda el nombre.
+# Los ids de parada son "c" + código oficial; los nombres son los de la ficha oficial.
+# Paradas sin nodo propio en OSM (coordenada tomada de la parada del sentido contrario o de
+# la más cercana con ese nombre): se indica en cada fila con «aprox».
 
-# Línea 7: Glorieta Ana Orantes - Simón Bolívar.
-parada | l7-paseo-ida | Paseo Marítimo | 36.50488 | -6.27530
-parada | l7-mirandilla-ida | Mirandilla - Teatro Romano | 36.52740 | -6.29306
-parada | l7-catedral | Catedral | 36.52974 | -6.29290
-parada | l7-mercado-ida | Mercado Central | 36.53236 | -6.29548
-parada | l7-sagasta-ida | Sagasta | 36.53317 | -6.29917
-parada | l7-san-felix-ida | San Félix | 36.53443 | -6.30275
-parada | l7-hospital-mora | Hospital Mora - Playa la Caleta | 36.53575 | -6.30684
-parada | l7-simon-bolivar | Simón Bolívar | 36.53635 | -6.30705
-parada | l7-mirandilla-vta | Mirandilla - Teatro Romano | 36.52745 | -6.29335
-parada | l7-mercado-vta | Mercado Central | 36.53220 | -6.29512
-parada | l7-sagasta-vta | Sagasta | 36.53301 | -6.29903
-parada | l7-san-felix-vta | San Félix | 36.53420 | -6.30242
-parada | l7-mirador | Mirador - Playa Las Mujeres | 36.52681 | -6.29685
-parada | l7-instituto-drago | Instituto Drago | 36.51706 | -6.28432
-parada | l7-amilcar-barca | Avenida Amílcar Barca, 31 | 36.51157 | -6.27983
+# -- Compartidas por varias líneas --
+parada | c1216 | Vicente Aleixandre   | 36.51964 | -6.28022
+parada | c1217 | Guillén Moreno       | 36.51734 | -6.27909
+parada | c1218 | Avda. Portugal       | 36.51461 | -6.27758
+parada | c1219 | Trille               | 36.51132 | -6.27612
+parada | c1227 | Trille               | 36.51190 | -6.27615
+parada | c1228 | Avda. Portugal       | 36.51490 | -6.27748
+parada | c1229 | Guillén Moreno       | 36.51828 | -6.27882
+parada | c1230 | Cibeles              | 36.52031 | -6.27980
+parada | c1213 | Acacias              | 36.52490 | -6.28648
+parada | c1214 | Brunete              | 36.52219 | -6.28435
+parada | c1215 | Ciudad de Santander  | 36.52067 | -6.28208
+parada | c1231 | Tolosa Latour 1      | 36.52133 | -6.28116
+parada | c1232 | Tolosa Latour 2      | 36.52237 | -6.28317
+parada | c1233 | Juan Ramón Jiménez   | 36.52279 | -6.28556
+parada | c1123 | Avda. Andalucía      | 36.52453 | -6.28718
+parada | c1225 | Avda. Lacave         | 36.50931 | -6.27230
+parada | c1235 | Mirandilla           | 36.52794 | -6.29344
+parada | c1236 | Catedral             | 36.52875 | -6.29611
+parada | c1237 | Mercado              | 36.52882 | -6.29887
+parada | c1238 | Sagasta              | 36.52833 | -6.30130
+parada | c1239 | San Félix            | 36.52805 | -6.30333
+parada | c1240 | Hospital Mora        | 36.53158 | -6.30542
+parada | c1126 | Avda. del Puerto     | 36.53163 | -6.29211
 
-# Línea 5: Plaza España -> Zona Franca (algunas salidas continúan a C.D. Elcano).
-linea | 5 | Plaza España – Bda. Loreto – La Laguna – Zona Franca | 9A6B3B
-sentido | 5 | 0 | ida-plaza-espana ida-avda-puerto l5-plaza-sevilla l5-dique l5-cortes-ida l5-centro-ida l5-huelva-ida l5-vicente l5-guillen-ida l5-portugal-ida l5-trille-ida l5-laguna-1 l5-laguna-2 ida-estadio l5-jimena l5-ronda-1 l5-ronda-2 l5-azcarate-ida l5-zona-franca l5-elcano
-sentido | 5 | 1 | l5-elcano l5-zona-franca l5-azcarate-vta l5-algeciras l5-gta-zona-franca l5-loreto l5-cerro-moro l5-trille-vta l5-portugal-vta l5-guillen-vta l5-cibeles l5-huelva-vta l5-centro-vta l5-cortes-vta l5-dique-vta l5-casa-mar vta-avda-puerto vta-plaza-espana
-cabecera | 5 | 0 | Plaza España → Zona Franca / C.D. Elcano
-cabecera | 5 | 1 | Zona Franca / C.D. Elcano → Plaza España
+# -- Línea 2 --
+parada | c1201 | Plaza España         | 36.53488 | -6.29215
+parada | c1502 | Avda. del Puerto     | 36.53023 | -6.29087
+parada | c1212 | Puerta de Tierra     | 36.52610 | -6.28924
+parada | c1220 | Santo Tomás          | 36.50876 | -6.27602
+parada | c1221 | Avda. Marconi        | 36.50736 | -6.27154
+parada | c1222 | Puntales             | 36.50616 | -6.26815
+parada | c1223 | Bda. Loreto          | 36.50422 | -6.26998
+parada | c1224 | Puntales             | 36.50623 | -6.26799
+parada | c1226 | Alcalde Blázquez     | 36.50938 | -6.27476
+parada | c1234 | Puerta de Tierra     | 36.52636 | -6.28994
+parada | c1241 | Hotel Atlántico      | 36.53404 | -6.30541
+parada | c1242 | Parque Genovés       | 36.53683 | -6.30207
+parada | c1243 | Alameda Marqués de Comillas | 36.53748 | -6.29975
+parada | c1244 | Alameda Apodaca      | 36.53650 | -6.29471
+parada | c1245 | República Argentina  | 36.53608 | -6.29184
+parada | c1246 | Plaza España         | 36.53488 | -6.29215   # aprox: sin nodo en OSM, misma posición que 1201
 
-# Línea 7: Glorieta Ana Orantes -> Simón Bolívar.
-linea | 7 | Glorieta Ana Orantes – Simón Bolívar | 1687C9
-sentido | 7 | 0 | l7-paseo-ida ida-balneario ida-residencia ida-san-jose ida-san-felipe ida-plaza-asdrubal ida-comisaria ida-avda-andalucia ida-puertas-tierra l7-mirandilla-ida l7-catedral l7-mercado-ida l7-sagasta-ida l7-san-felix-ida l7-hospital-mora l7-simon-bolivar
-sentido | 7 | 1 | l7-simon-bolivar l7-hospital-mora l7-san-felix-vta l7-sagasta-vta l7-mercado-vta l7-mirandilla-vta l7-mirador vta-comisaria vta-plaza-asdrubal l7-instituto-drago l7-amilcar-barca l7-paseo-ida
-cabecera | 7 | 0 | Gta. Ana Orantes → Simón Bolívar
-cabecera | 7 | 1 | Simón Bolívar → Gta. Ana Orantes
+linea   | 2 | Plaza España – Puntales – Bda. Loreto | 555555
+sentido | 2 | 0 | c1201 c1502 c1212 c1213 c1214 c1215 c1216 c1217 c1218 c1219 c1220 c1221 c1222 c1223
+sentido | 2 | 1 | c1223 c1224 c1225 c1226 c1227 c1228 c1229 c1230 c1231 c1232 c1233 c1123 c1234 c1235 c1236 c1237 c1238 c1239 c1240 c1241 c1242 c1243 c1244 c1245 c1246
+
+# -- Línea 3 --
+parada | c1301 | Plaza España         | 36.53391 | -6.29301
+parada | c1102 | Avda. del Puerto     | 36.53031 | -6.29113
+parada | c1103 | Puerta de Tierra     | 36.52690 | -6.28910
+parada | c1302 | San Severiano        | 36.52042 | -6.27868
+parada | c1303 | Santo Domingo        | 36.51908 | -6.27715
+parada | c1304 | Brigadier Tofiño     | 36.51762 | -6.27532
+parada | c1305 | Federico Joly        | 36.51439 | -6.27354
+parada | c1306 | Sotillo              | 36.51231 | -6.27261
+parada | c1307 | Avda. Guadalete      | 36.51090 | -6.27255
+parada | c1308 | Avda. Lacave         | 36.50932 | -6.27245
+parada | c1309 | Avda. Marconi        | 36.50709 | -6.27020
+parada | c1310 | Puntales             | 36.50728 | -6.26843
+parada | c1311 | Avda. Marconi        | 36.50721 | -6.27032
+parada | c1312 | Avda. Guadalete      | 36.51080 | -6.27241
+parada | c1313 | Sotillo              | 36.51261 | -6.27253
+parada | c1314 | Federico Joly        | 36.51497 | -6.27361
+parada | c1315 | Brigadier Tofiño     | 36.51784 | -6.27537
+parada | c1316 | Santo Domingo        | 36.51945 | -6.27735
+parada | c1317 | San Severiano        | 36.52077 | -6.27905
+parada | c1124 | Puerta de Tierra     | 36.52716 | -6.28875
+parada | c1125 | Renfe                | 36.52925 | -6.28974
+
+linea   | 3 | Plaza España – Bda. La Paz – Puntales | 555555
+sentido | 3 | 0 | c1301 c1102 c1103 c1213 c1214 c1215 c1302 c1303 c1304 c1305 c1306 c1307 c1308 c1309 c1310
+sentido | 3 | 1 | c1310 c1311 c1225 c1312 c1313 c1314 c1315 c1316 c1317 c1231 c1232 c1233 c1123 c1124 c1125 c1126 c1301
+
+# -- Línea 5 --
+parada | c1501 | Plaza España         | 36.53419 | -6.29307
+parada | c1503 | Plaza Sevilla        | 36.52993 | -6.28910
+parada | c1504 | Dique                | 36.52725 | -6.28491
+parada | c1505 | Avda. Las Cortes     | 36.52270 | -6.27885
+parada | c1506 | Centro comercial     | 36.52192 | -6.27727
+parada | c1507 | Avda. de Huelva      | 36.52054 | -6.27651
+parada | c1508 | La Laguna 1          | 36.50705 | -6.27411
+parada | c1509 | La Laguna 2          | 36.50529 | -6.27329
+parada | c1510 | Estadio              | 36.50181 | -6.27167
+parada | c1511 | Jimena de la Frontera | 36.49973 | -6.26951
+parada | c1512 | Ronda de Vigilancia 1 | 36.50024 | -6.26614
+parada | c1513 | Ronda de Vigilancia 2 | 36.49721 | -6.26470
+parada | c1514 | C.D. Elcano          | 36.49875 | -6.25939
+parada | c1515 | Avda. Sánchez Cossío | 36.49809 | -6.26724
+parada | c1516 | Zona Franca          | 36.49456 | -6.26588
+parada | c1517 | Avda. Sánchez Cossío | 36.49809 | -6.26724   # aprox: OSM solo tiene un nodo con este nombre
+parada | c1518 | Algeciras            | 36.50203 | -6.26782   # aprox: sin nodo en OSM, se conserva la coordenada anterior
+parada | c1519 | Glorieta Zona Franca | 36.50148 | -6.26969
+parada | c1520 | Bda. Loreto          | 36.50493 | -6.27285
+parada | c1521 | Cerro del Moro       | 36.50863 | -6.27456
+parada | c1522 | Avda. de Huelva      | 36.52017 | -6.27682
+parada | c1523 | Centro comercial     | 36.52205 | -6.27707
+parada | c1524 | Avda. Las Cortes     | 36.52337 | -6.27971
+parada | c1525 | Dique                | 36.52746 | -6.28493
+parada | c1526 | Casa del Mar         | 36.53016 | -6.28896
+
+linea   | 5 | Plaza España – La Laguna – Bda. Loreto – Zona Franca | 9A6B3B
+sentido | 5 | 0 | c1501 c1502 c1503 c1504 c1505 c1506 c1507 c1216 c1217 c1218 c1219 c1508 c1509 c1510 c1511 c1512 c1513 c1514 c1515 c1516
+sentido | 5 | 1 | c1516 c1517 c1518 c1519 c1520 c1521 c1227 c1228 c1229 c1230 c1522 c1523 c1524 c1525 c1526 c1126 c1501
+
+# -- Línea 7 --
+# La ficha indica que la parada Simón Bolívar está anulada temporalmente; se mantiene al final
+# del sentido de ida por si se recupera (se puede elegir Hospital Mora como destino).
+parada | c1701 | Ingeniero La Cierva  | 36.50639 | -6.27690
+parada | c1702 | Isecotel             | 36.50951 | -6.28078   # aprox: posición de la parada 1712
+parada | c1703 | San Felipe           | 36.51392 | -6.28367   # aprox: posición de la parada 1711
+parada | c1704 | Plaza Asdrúbal       | 36.51761 | -6.28589   # aprox: posición de la parada 1710
+parada | c1705 | Comisaría            | 36.52086 | -6.28535
+parada | c1706 | C/ Barcelona         | 36.52337 | -6.28796   # aprox: nodo «Mirador - Playa Las Mujeres»
+parada | c1707 | Simón Bolívar        | 36.53328 | -6.30597
+parada | c1207 | Hospital Mora        | 36.53132 | -6.30546
+parada | c1208 | San Félix            | 36.52795 | -6.30352
+parada | c1209 | Sagasta              | 36.52826 | -6.30089
+parada | c1210 | Mercado              | 36.52878 | -6.29805
+parada | c1211 | Mirandilla           | 36.52761 | -6.29261
+parada | c1708 | C/ Barcelona         | 36.52337 | -6.28796   # aprox: nodo «Mirador - Playa Las Mujeres»
+parada | c1709 | Comisaría            | 36.52074 | -6.28655
+parada | c1710 | Plaza Asdrúbal       | 36.51761 | -6.28589
+parada | c1711 | San Felipe           | 36.51392 | -6.28367
+parada | c1712 | Isecotel             | 36.50951 | -6.28078
+
+linea   | 7 | Ingeniero La Cierva – Simón Bolívar | 1687C9
+sentido | 7 | 0 | c1701 c1702 c1703 c1704 c1705 c1706 c1235 c1236 c1237 c1238 c1239 c1240 c1707
+sentido | 7 | 1 | c1207 c1208 c1209 c1210 c1211 c1708 c1709 c1710 c1711 c1712 c1701
