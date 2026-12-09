@@ -6,10 +6,16 @@ licencia: no se permite copiar, modificar, distribuir, publicar, sublicenciar
 ni usar este software, total o parcialmente, sin permiso previo y por escrito
 del autor.
 
-Los datos de transporte de la carpeta data/ proceden de los datos abiertos
-publicados por sus operadores (CRTM, EMT Madrid y Consorcio de Transportes de
-Andalucía) y siguen sujetos a las condiciones de uso de cada uno de ellos.
+Excepción: datos de transporte
+Los ficheros de las carpetas data/ y manual/ no están cubiertos por la reserva
+de derechos anterior. Son datos tratados a partir de los datos abiertos que
+publican los operadores y organismos listados en DATOS.md, y se ofrecen con las
+licencias y condiciones de cada una de esas fuentes. En particular,
+data/urbano-cadiz.json y manual/urbano-cadiz.txt contienen datos de
+© colaboradores de OpenStreetMap y se ofrecen bajo la Open Database License
+(ODbL) 1.0: https://opendatacommons.org/licenses/odbl/1-0/
 
 All rights reserved. No permission is granted to copy, modify, distribute or
 use this software, in whole or in part, without the author's prior written
-consent.
+consent. The transport data in data/ and manual/ is excluded from this
+reservation and is offered under the licences of its sources (see DATOS.md).

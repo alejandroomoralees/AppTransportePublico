@@ -1,6 +1,6 @@
 # Autobús urbano de Cádiz (Tranvía de Cádiz a San Fernando y Carraca).
-# No existe GTFS público: línea 1 con coordenadas tomadas a mano (Google/Apple Maps);
-# líneas 2, 3, 5 y 7 con el orden oficial del Ayuntamiento y coordenadas de OpenStreetMap.
+# No existe GTFS público: orden oficial de paradas del Ayuntamiento y coordenadas de
+# OpenStreetMap (© colaboradores de OpenStreetMap, ODbL) para todas las líneas.
 # Los km se calculan sumando la distancia en línea recta entre paradas consecutivas (aproximados).
 #
 # Formato (campos separados por "|"):
@@ -12,38 +12,40 @@
 fuente | urbano-cadiz | Autobús urbano de Cádiz
 
 # ---- Paradas línea 1, sentido IDA (Cortadura -> Plaza España) ----
-parada | ida-complejo-deportivo | Complejo Deportivo                          | 36°29'52.7"N | 6°16'19.2"W
-parada | ida-telegrafia         | Telegrafía                                  | 36°30'01.2"N | 6°16'24.0"W
-parada | ida-estadio            | Estadio                                     | 36°30'08.0"N | 6°16'28.1"W
-parada | ida-balneario          | Balneario - Glorieta Ana Orantes            | 36°30'23.0"N | 6°16'36.8"W
-parada | ida-residencia         | Residencia - Hospital Puerta del Mar        | 36°30'33.0"N | 6°16'42.5"W
-parada | ida-san-jose           | San José                                    | 36°30'44.3"N | 6°16'49.0"W
-parada | ida-san-felipe         | San Felipe                                  | 36°30'56.0"N | 6°16'55.6"W
-parada | ida-plaza-asdrubal     | Plaza Asdrúbal - Mercado Virgen del Rosario | 36°31'04.1"N | 6°17'00.1"W
-parada | ida-comisaria          | Comisaría                                   | 36°31'15.5"N | 6°17'06.7"W
-parada | ida-avda-andalucia     | Avenida Andalucía                           | 36°31'28.3"N | 6°17'13.9"W
-parada | ida-puertas-tierra     | Puertas de Tierra                           | 36°31'37.8"N | 6°17'19.6"W
-parada | ida-renfe              | Renfe - Cuesta de las Calesas               | 36°31'45.4"N | 6°17'23.0"W
-parada | ida-avda-puerto        | Avenida del Puerto                          | 36°31'54.4"N | 6°17'32.2"W
-parada | ida-plaza-espana       | Plaza España                                | 36°32'03.1"N | 6°17'34.6"W
+# Coordenadas de OpenStreetMap, por código de parada: ida 1114–1126 y vuelta 1101–1113
+# (Complejo Deportivo = 1114 en ambos sentidos; Plaza España = 1101 en ambos sentidos).
+parada | ida-complejo-deportivo | Complejo Deportivo                          | 36.49795 | -6.27197
+parada | ida-telegrafia         | Telegrafía                                  | 36.50030 | -6.27330
+parada | ida-estadio            | Estadio                                     | 36.50222 | -6.27444
+parada | ida-balneario          | Balneario - Glorieta Ana Orantes            | 36.50646 | -6.27695
+parada | ida-residencia         | Residencia - Hospital Puerta del Mar        | 36.50919 | -6.27847
+parada | ida-san-jose           | San José                                    | 36.51231 | -6.28025
+parada | ida-san-felipe         | San Felipe                                  | 36.51556 | -6.28208
+parada | ida-plaza-asdrubal     | Plaza Asdrúbal - Mercado Virgen del Rosario | 36.51778 | -6.28333
+parada | ida-comisaria          | Comisaría                                   | 36.52097 | -6.28517
+parada | ida-avda-andalucia     | Avenida Andalucía                           | 36.52453 | -6.28718
+parada | ida-puertas-tierra     | Puertas de Tierra                           | 36.52716 | -6.28875
+parada | ida-renfe              | Renfe - Cuesta de las Calesas               | 36.52925 | -6.28974
+parada | ida-avda-puerto        | Avenida del Puerto                          | 36.53163 | -6.29211
+parada | ida-plaza-espana       | Plaza España                                | 36.53413 | -6.29298
 
 # ---- Paradas línea 1, sentido VUELTA (Plaza España -> Cortadura) ----
-# Algunas coordenadas difieren ligeramente de las de ida porque la parada está al otro
-# lado de la calle; "Cortadura" y "Complejo Deportivo" son dos paradas distintas y consecutivas.
-parada | vta-plaza-espana       | Plaza España                                | 36°32'03.1"N | 6°17'34.6"W
-parada | vta-avda-puerto        | Avenida del Puerto - Edificio Trocadero     | 36°31'48.6"N | 6°17'27.3"W
-parada | vta-puertas-tierra     | Puertas de Tierra                           | 36°31'36.9"N | 6°17'20.7"W
-parada | vta-avda-andalucia     | Avenida Andalucía                           | 36°31'26.6"N | 6°17'13.6"W
-parada | vta-comisaria          | Comisaría                                   | 36°31'15.3"N | 6°17'07.2"W
-parada | vta-plaza-asdrubal     | Plaza Asdrúbal - Mercado Virgen del Rosario | 36°31'03.3"N | 6°17'00.5"W
-parada | vta-san-felipe         | San Felipe                                  | 36°30'56.0"N | 6°16'55.6"W
-parada | vta-san-jose           | San José                                    | 36°30'44.3"N | 6°16'49.0"W
-parada | vta-residencia         | Residencia - Hospital Puerta del Mar        | 36°30'33.0"N | 6°16'42.5"W
-parada | vta-balneario          | Balneario - Glorieta Ana Orantes            | 36°30'23.0"N | 6°16'36.8"W
-parada | vta-estadio            | Estadio                                     | 36°30'08.0"N | 6°16'28.1"W
-parada | vta-telegrafia         | Telegrafía                                  | 36°29'59.2"N | 6°16'23.9"W
-parada | vta-cortadura          | Cortadura                                   | 36°29'49.4"N | 6°16'18.4"W
-parada | vta-complejo-deportivo | Complejo Deportivo                          | 36°29'52.7"N | 6°16'19.2"W
+# Las coordenadas difieren de las de ida porque la parada está al otro lado de la calle;
+# "Cortadura" (1113) y "Complejo Deportivo" (1114) son dos paradas distintas y consecutivas.
+parada | vta-plaza-espana       | Plaza España                                | 36.53413 | -6.29298
+parada | vta-avda-puerto        | Avenida del Puerto - Edificio Trocadero     | 36.53031 | -6.29113
+parada | vta-puertas-tierra     | Puertas de Tierra                           | 36.52690 | -6.28910
+parada | vta-avda-andalucia     | Avenida Andalucía                           | 36.52405 | -6.28715
+parada | vta-comisaria          | Comisaría                                   | 36.52086 | -6.28535
+parada | vta-plaza-asdrubal     | Plaza Asdrúbal - Mercado Virgen del Rosario | 36.51741 | -6.28342
+parada | vta-san-felipe         | San Felipe                                  | 36.51542 | -6.28227
+parada | vta-san-jose           | San José                                    | 36.51200 | -6.28027
+parada | vta-residencia         | Residencia - Hospital Puerta del Mar        | 36.50900 | -6.27863
+parada | vta-balneario          | Balneario - Glorieta Ana Orantes            | 36.50640 | -6.27713
+parada | vta-estadio            | Estadio                                     | 36.50181 | -6.27446
+parada | vta-telegrafia         | Telegrafía                                  | 36.49980 | -6.27336
+parada | vta-cortadura          | Cortadura                                   | 36.49701 | -6.27179
+parada | vta-complejo-deportivo | Complejo Deportivo                          | 36.49795 | -6.27197
 
 # ---- Línea 1 ----
 linea   | 1 | Cortadura – Plaza España | 555555
