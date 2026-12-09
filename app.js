@@ -51,7 +51,8 @@ const el = {
   wrapOtro: $("wrapOtro"), wrapLinea: $("wrapLinea"), wrapSentido: $("wrapSentido"), wrapOrigen: $("wrapOrigen"),
   wrapDestino: $("wrapDestino"), wrapKmManual: $("wrapKmManual"),
   wrapLineaOtra: $("wrapLineaOtra"), lineaOtra: $("lineaOtra"),
-  resultado: $("resultado"), kmTexto: $("kmTexto"), kmNota: $("kmNota"),
+  resultado: $("resultado"), kmTexto: $("kmTexto"), kmNota: $("kmNota"), kmRuta: $("kmRuta"),
+  guardarKm: $("guardarKm"),
   error: $("error"), form: $("form"), historial: $("historial"),
 };
 
@@ -75,6 +76,16 @@ function fillSelect(sel, items, placeholder) {
 function mostrarError(msg) {
   el.error.textContent = msg || "";
   el.error.hidden = !msg;
+  if (!msg) return;
+  // El botón de guardar flota abajo: si el aviso queda fuera de la vista, se lleva a ella.
+  const r = el.error.getBoundingClientRect();
+  if (r.top < 0 || r.bottom > window.innerHeight - 90) el.error.scrollIntoView({ block: "center", behavior: "smooth" });
+}
+
+// Km del trayecto en pantalla, junto al botón flotante de guardar.
+function mostrarKmBoton(km, aprox) {
+  el.guardarKm.hidden = km === null || isNaN(km);
+  el.guardarKm.textContent = el.guardarKm.hidden ? "" : (aprox ? "≈ " : "") + km.toFixed(1).replace(".", ",") + " km";
 }
 
 const escapeHtml = (s) =>
@@ -104,7 +115,7 @@ function resetDesde(nivel) {
   if (nivel <= 4) { fillSelect(el.origen, [], "—"); fillSelect(el.destino, [], "—"); }
   el.wrapKmManual.hidden = true; el.kmManual.value = "";
   el.wrapLineaOtra.hidden = true; el.lineaOtra.value = "";
-  kmActual = null; el.resultado.hidden = true;
+  kmActual = null; el.resultado.hidden = true; mostrarKmBoton(null);
   mostrarError("");
 }
 
@@ -236,6 +247,7 @@ function calcularKm(rutaId, dir, origen, destino) {
 function actualizarKm() {
   kmActual = null;
   el.resultado.hidden = true;
+  mostrarKmBoton(null);
   mostrarError("");
   if (!datos || !el.linea.value || el.sentido.value === "" || !el.origen.value || !el.destino.value) return;
 
@@ -252,11 +264,18 @@ function actualizarKm() {
   const aprox = datos.aprox || !!datos.routes[el.linea.value].dirs[el.sentido.value].aprox;
   el.kmTexto.textContent = (aprox ? "≈ " : "") + km.toFixed(1).replace(".", ",") + " km";
   el.kmNota.textContent = aprox
-    ? "aproximado: suma de distancias entre paradas"
-    : "siguiendo el trazado de la línea";
+    ? "Aproximado: suma de distancias entre paradas"
+    : "Siguiendo el trazado de la línea";
+  const ruta = datos.routes[el.linea.value];
+  el.kmRuta.style.setProperty("--linea", "#" + (ruta.color || "007AFF"));
+  el.kmRuta.innerHTML =
+    `<span class="badge" style="background:#${escapeHtml(ruta.color || "007AFF")};color:#${escapeHtml(ruta.textColor || "FFFFFF")}">${escapeHtml(ruta.code)}</span>` +
+    `<ol><li>${escapeHtml(datos.stops[el.origen.value][0])}</li><li>${escapeHtml(datos.stops[el.destino.value][0])}</li></ol>`;
   el.resultado.hidden = false;
+  mostrarKmBoton(km, aprox);
 }
 el.origen.addEventListener("change", actualizarKm);
+el.kmManual.addEventListener("input", () => mostrarKmBoton(el.kmManual.value === "" ? null : parseFloat(el.kmManual.value), false));
 el.destino.addEventListener("change", actualizarKm);
 
 /* ---------- Almacenamiento ---------- */
@@ -504,8 +523,8 @@ function render() {
 }
 
 const ICONOS_TIPO = {
-  "Autobús": "icons/transport/bus.png", "Tranvía": "icons/transport/tram.png",
-  "Metro": "icons/transport/metro.png", "Tren": "icons/transport/train.png",
+  "Autobús": "icons/transport/bus.svg", "Tranvía": "icons/transport/tram.svg",
+  "Metro": "icons/transport/metro.svg", "Tren": "icons/transport/train.svg",
 };
 const SVG_OTRO = '<svg viewBox="0 0 30 30"><circle cx="7" cy="15" r="2.6"/><circle cx="15" cy="15" r="2.6"/><circle cx="23" cy="15" r="2.6"/></svg>';
 

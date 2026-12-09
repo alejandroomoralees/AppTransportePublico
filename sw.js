@@ -1,10 +1,10 @@
 // Service worker: cachea la app y los datos para que funcione sin conexion.
 // Al cambiar cualquier archivo, sube el numero de VERSION para forzar la actualizacion.
-const VERSION = "v30";
+const VERSION = "v31";
 const CACHE = "trayectos-" + VERSION;
 const ARCHIVOS = [
   "./", "index.html", "app.js", "manifest.json",
-  "icon-192.png", "icon-512.png", "icons/transport/bus.png", "icons/transport/tram.png", "icons/transport/metro.png", "icons/transport/train.png",
+  "icon-192.png", "icon-512.png", "icons/transport/bus.svg", "icons/transport/tram.svg", "icons/transport/metro.svg", "icons/transport/train.svg",
   "data/bahia-cadiz.json", "data/trambahia.json", "data/cercanias-cadiz.json", "data/urbano-cadiz.json", "data/madrid-metro.json", "data/cercanias-madrid.json", "data/tmb-barcelona-metro.json", "data/tmb-barcelona-bus.json", "data/rodalies-catalunya.json", "data/interurbanos-madrid.json", "data/urbano-madrid.json", "data/emt-madrid.json", "data/tussam-sevilla.json", "data/metrocentro-sevilla.json", "data/metro-ligero-madrid.json", "data/metro-granada.json",
 ];
 
