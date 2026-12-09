@@ -97,6 +97,7 @@ function resetDesde(nivel) {
     fillSelect(el.ciudad, [], "Selecciona el tipo primero");
     el.wrapOtro.hidden = true; el.otroTexto.value = "";
     datos = null;
+    cargaActual++;           // descarta cualquier carga de líneas que siga en curso
   }
   if (nivel <= 2) fillSelect(el.linea, [], "—");
   if (nivel <= 3) fillSelect(el.sentido, [], "—");
@@ -127,8 +128,12 @@ el.tipo.addEventListener("change", () => {
   fillSelect(el.ciudad, opciones.map((c) => [c.nombre, c.nombre]), "Selecciona…");
 });
 
+let cargaActual = 0;        // cada cambio de operador invalida las cargas anteriores aún en curso
+
 el.ciudad.addEventListener("change", async () => {
   resetDesde(2);
+  datos = null;                                   // nunca reutilizar las líneas del operador anterior
+  const carga = ++cargaActual;
   const cfg = (CIUDADES[el.tipo.value] || []).find((c) => c.nombre === el.ciudad.value);
   if (!cfg) return;
 
@@ -142,13 +147,17 @@ el.ciudad.addEventListener("change", async () => {
   }
   el.wrapLinea.hidden = el.wrapSentido.hidden = el.wrapOrigen.hidden = el.wrapDestino.hidden = false;
 
+  let cargados;
   try {
-    datos = await cargarDatos(cfg.data);
+    cargados = await cargarDatos(cfg.data);
   } catch (e) {
+    if (carga !== cargaActual) return;            // el usuario ya eligió otro operador
     mostrarError(e.message + ". Puedes guardar el trayecto con km manuales.");
     el.wrapKmManual.hidden = false;
     return;
   }
+  if (carga !== cargaActual) return;              // llegó tarde: ya se eligió otro operador
+  datos = cargados;
 
   const lineas = Object.entries(datos.routes)
     .map(([id, r]) => [id, r.code + " · " + r.name])
@@ -190,19 +199,36 @@ el.sentido.addEventListener("change", () => {
 
 /* ---------- Cálculo de km ---------- */
 
+// Un sentido es circular si termina donde empieza: misma parada, o paradas a menos de
+// 200 m (algunos GTFS usan ids distintos para el andén de salida y el de llegada).
+// Se mira por sentido y no por línea: en una línea marcada «circular» puede haber
+// sentidos o ramales que no cierran el bucle.
+function esCircular(rutaId, dir) {
+  const lista = datos.routes[rutaId].dirs[dir].stops;
+  if (lista.length < 2) return false;
+  const a = lista[0][0], z = lista[lista.length - 1][0];
+  if (a === z) return true;
+  const pa = datos.stops[a], pz = datos.stops[z];
+  if (!pa || !pz || pa[1] == null || pz[1] == null) return false;
+  const rad = Math.PI / 180;
+  const dLat = (pz[1] - pa[1]) * rad;
+  const dLon = (pz[2] - pa[2]) * rad * Math.cos(((pa[1] + pz[1]) / 2) * rad);
+  return Math.hypot(dLat, dLon) * 6371000 < 200;
+}
+
 // Metros a lo largo del trazado entre origen y destino dentro del sentido elegido.
-// El destino debe ir DESPUÉS del origen en ese sentido.
+// El destino debe ir DESPUÉS del origen en ese sentido (salvo en sentidos circulares).
 function calcularKm(rutaId, dir, origen, destino) {
-  const ruta = datos.routes[rutaId];
-  const lista = ruta.dirs[dir].stops;
+  const lista = datos.routes[rutaId].dirs[dir].stops;
+  const circular = esCircular(rutaId, dir);
   const i = lista.findIndex(([s]) => s === origen);
-  const j = origen === destino && ruta.circular
+  const j = origen === destino && circular
     ? lista.map(([s]) => s).lastIndexOf(destino)
     : lista.findIndex(([s]) => s === destino);
   if (i < 0 || j < 0) return null;
   const total = lista[lista.length - 1][1] - lista[0][1];
-  if (origen === destino && ruta.circular && j === i) return total / 1000;
-  if (j < i && ruta.circular) return (total - lista[i][1] + lista[j][1]) / 1000;
+  if (origen === destino && circular && j === i) return total / 1000;
+  if (j < i && circular) return (total - lista[i][1] + lista[j][1]) / 1000;
   if (j <= i) return null;
   return (lista[j][1] - lista[i][1]) / 1000;
 }
@@ -213,7 +239,7 @@ function actualizarKm() {
   mostrarError("");
   if (!datos || !el.linea.value || el.sentido.value === "" || !el.origen.value || !el.destino.value) return;
 
-  if (el.origen.value === el.destino.value && !datos.routes[el.linea.value].circular) {
+  if (el.origen.value === el.destino.value && !esCircular(el.linea.value, el.sentido.value)) {
     mostrarError("El origen y el destino son la misma parada.");
     return;
   }
@@ -340,9 +366,13 @@ function marcarSincronizado(id) {
   if (t) { t.sync = true; escribir(lista); }
 }
 
+let repetirSync = false;     // alguien pidió sincronizar mientras ya se estaba haciendo
+
 async function sincronizar() {
-  if (sincronizando || !configurado()) { render(); return; }
+  if (sincronizando) { repetirSync = true; return; }
+  if (!configurado()) { render(); return; }
   sincronizando = true;
+  repetirSync = false;
   ultimoError = "";
   pintarEstado();
   try {
@@ -360,6 +390,9 @@ async function sincronizar() {
     sincronizando = false;
     render();
   }
+  // Si la configuración cambió (o llegó otro trayecto) durante el envío, se repite una vez
+  // con los datos actuales, para no dejar en pantalla un error que ya no aplica.
+  if (repetirSync) sincronizar();
 }
 
 function pintarEstado(lista) {
@@ -385,13 +418,18 @@ function pintarEstado(lista) {
   ui.estado.className = cls;
 }
 
-function guardarAjustes() {
+// Se guarda en cada pulsación, pero solo se sincroniza al terminar de escribir
+// (1 s sin teclear, o al salir del campo): así no se envían trayectos con un token a medias.
+let timerAjustes = null;
+function guardarAjustes(ev) {
   const url = ui.url.value.trim(), token = ui.token.value.trim();
   cfgGuardar({ url, token });
   ui.msg.textContent = url && !url.startsWith("https://script.google.com/")
     ? "La URL debería empezar por https://script.google.com/" : "";
   ui.msg.className = "warn";
-  sincronizar();
+  clearTimeout(timerAjustes);
+  if (ev.type === "change") sincronizar();
+  else timerAjustes = setTimeout(sincronizar, 1000);
 }
 ["input", "change"].forEach((ev) => {
   ui.url.addEventListener(ev, guardarAjustes);
