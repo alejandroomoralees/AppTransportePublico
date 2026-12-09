@@ -202,6 +202,16 @@
   details > :not(summary)::before { content: ""; position: absolute; top: 0; left: 16px; right: 0; border-top: 0.5px solid var(--sep); }
   @media (prefers-reduced-motion: reduce) { details > summary::after { transition: none; } }
 
+  /* Información legal */
+  .legal { padding: 11px 16px 13px; font-size: 15px; line-height: 20px; letter-spacing: -0.24px; color: var(--label-2); }
+  .legal p, .legal ul { margin: 0 0 10px; }
+  .legal > :last-child { margin-bottom: 0; }
+  .legal ul { padding-left: 18px; }
+  .legal li + li { margin-top: 6px; }
+  .legal b { color: var(--label); font-weight: 600; }
+  .legal a, .footnote a { color: var(--blue); text-decoration: none; }
+  .footnote { margin: 8px 16px 0; font-size: 13px; line-height: 18px; letter-spacing: -0.08px; color: var(--label-2); }
+
   .ok { color: var(--green) !important; }
   .warn { color: var(--orange) !important; }
   #error.warn, #cfgMsg.warn { color: var(--red) !important; }
@@ -329,6 +339,71 @@
     <button class="row-button" id="exportar" type="button">Exportar CSV</button>
     <button class="row-button danger" id="borrarTodo" type="button">Borrar todos los trayectos</button>
   </div>
+
+  <h2>Información</h2>
+  <div class="group">
+    <details>
+      <summary>Fuentes de los datos</summary>
+      <div class="legal">
+        <p>Las líneas, paradas y trazados salen de los datos abiertos que publican los operadores. La app los
+          ha tratado: ha extraído las paradas de cada sentido y calcula las distancias a partir del trazado,
+          así que los km son aproximados y pueden contener errores. Los datos se usan tal como se publicaron,
+          sin garantía de que estén completos o al día.</p>
+        <ul>
+          <li><b>Interurbanos, urbanos, Metro y Metro Ligero de Madrid:</b>
+            <a href="https://www.crtm.es" target="_blank" rel="noopener">Powered by CRTM</a>, según su
+            <a href="https://www.crtm.es/licencia-de-uso/" target="_blank" rel="noopener">licencia de datos abiertos</a>.
+            Datos tratados en octubre y diciembre de 2026.</li>
+          <li><b>EMT Madrid:</b> origen de los datos: EMT Madrid (Ayuntamiento de Madrid),
+            <a href="https://datos.madrid.es" target="_blank" rel="noopener">datos.madrid.es</a>. Datos tratados en diciembre de 2026.</li>
+          <li><b>Cercanías de Cádiz y Madrid, Rodalies y Trambahía:</b> origen de los datos: Renfe Operadora,
+            <a href="https://data.renfe.com" target="_blank" rel="noopener">data.renfe.com</a>. Datos tratados en septiembre y octubre de 2026.</li>
+          <li><b>Consorcio Bahía de Cádiz:</b> origen de los datos: Consorcio de Transportes de Andalucía (Junta de Andalucía).
+            Datos tratados en diciembre de 2026.</li>
+          <li><b>TUSSAM y Metrocentro de Sevilla:</b> origen de los datos: TUSSAM, a través del Punto de Acceso Nacional,
+            <a href="https://www.transportes.gob.es" target="_blank" rel="noopener">Powered by MITRAMS</a>, según su
+            <a href="https://nap.transportes.gob.es/licencia-datos" target="_blank" rel="noopener">licencia de datos abiertos</a>.
+            Datos tratados en octubre de 2026.</li>
+          <li><b>Metropolitano de Granada:</b> origen de los datos: Agencia de Obra Pública de la Junta de Andalucía.
+            Datos tratados en octubre de 2026.</li>
+          <li><b>Metro y autobús de Barcelona:</b> origen de los datos: Transports Metropolitans de Barcelona (TMB).
+            Datos tratados en octubre de 2026.</li>
+          <li><b>Autobús urbano de Cádiz:</b> coordenadas de las líneas 2, 3, 5 y 7 ©
+            <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">colaboradores de OpenStreetMap</a>,
+            con licencia ODbL. Datos tratados en diciembre de 2026.</li>
+        </ul>
+        <p>Ninguno de estos organismos participa en esta app, la patrocina ni la respalda.</p>
+      </div>
+    </details>
+    <details>
+      <summary>Privacidad</summary>
+      <div class="legal">
+        <p>Tus trayectos se guardan solo en este dispositivo, en el almacenamiento del navegador. La app no usa
+          cookies, analítica ni publicidad, no tiene cuentas y su autor no recibe ningún dato tuyo.</p>
+        <p>Si configuras Google Sheets, los trayectos se envían directamente a la hoja de tu propia cuenta de Google,
+          a través de la URL que escribes tú. Ese envío se rige por las condiciones de Google.</p>
+        <p>La app está alojada en GitHub Pages. Como cualquier web, GitHub puede registrar la dirección IP de quien
+          la abre por motivos de seguridad; consulta su
+          <a href="https://docs.github.com/es/site-policy/privacy-policies/github-general-privacy-statement" target="_blank" rel="noopener">declaración de privacidad</a>.</p>
+        <p>Para borrar tus datos usa «Borrar todos los trayectos» o elimina los datos del sitio en los ajustes del navegador.</p>
+      </div>
+    </details>
+    <details>
+      <summary>Aviso legal</summary>
+      <div class="legal">
+        <p>Mis trayectos es una app personal, gratuita y no oficial, sin relación con ningún operador ni autoridad
+          de transporte. Los nombres de líneas y operadores pertenecen a sus titulares y solo se usan para
+          identificar el servicio.</p>
+        <p>Las distancias son orientativas. La app se ofrece tal cual, sin garantías, y su autor no responde de
+          los daños que pueda causar su uso.</p>
+        <p>© 2026 Alejandro Morales. Todos los derechos reservados sobre el código y el diseño de la app. Los datos
+          de transporte siguen las licencias de sus fuentes.</p>
+      </div>
+    </details>
+  </div>
+  <p class="footnote">App no oficial. Datos: <a href="https://www.crtm.es" target="_blank" rel="noopener">Powered by CRTM</a>,
+    <a href="https://www.transportes.gob.es" target="_blank" rel="noopener">Powered by MITRAMS</a>, Renfe Operadora, EMT Madrid,
+    CTAN, TMB, Junta de Andalucía y © colaboradores de OpenStreetMap.</p>
 </main>
 
 <script src="app.js"></script>

@@ -208,3 +208,6 @@ seguirá mostrando la versión cacheada.
 © 2026 Alejandro Morales. Todos los derechos reservados. El código es visible, pero no se
 permite copiarlo, modificarlo, distribuirlo ni usarlo sin permiso del autor. Consulta
 [LICENSE](LICENSE).
+
+Los datos de transporte de `data/` y `manual/` no entran en esa reserva: siguen las licencias
+de sus fuentes, que se detallan en [DATOS.md](DATOS.md).
