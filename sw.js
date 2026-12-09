@@ -1,6 +1,6 @@
 // Service worker: cachea la app y los datos para que funcione sin conexion.
 // Al cambiar cualquier archivo, sube el numero de VERSION para forzar la actualizacion.
-const VERSION = "v25";
+const VERSION = "v26";
 const CACHE = "trayectos-" + VERSION;
 const ARCHIVOS = [
   "./", "index.html", "app.js", "manifest.json",
@@ -25,9 +25,16 @@ self.addEventListener("fetch", (e) => {
   if (new URL(e.request.url).origin !== self.location.origin) return;   // Google Sheets, etc.: sin caché
   e.respondWith(
     caches.match(e.request).then((hit) => hit || fetch(e.request).then((res) => {
-      const copia = res.clone();
-      caches.open(CACHE).then((c) => c.put(e.request, copia));
+      // Solo se guardan respuestas correctas: un 404 o 500 no debe quedarse en caché para siempre.
+      if (res.ok) {
+        const copia = res.clone();
+        caches.open(CACHE).then((c) => c.put(e.request, copia));
+      }
       return res;
-    }).catch(() => caches.match("index.html")))
+    }).catch((err) => {
+      // Sin conexión: la app se abre igualmente, pero a un JSON no se le devuelve el HTML.
+      if (e.request.mode === "navigate") return caches.match("index.html");
+      throw err;
+    }))
   );
 });
