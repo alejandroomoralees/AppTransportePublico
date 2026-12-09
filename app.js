@@ -347,6 +347,12 @@ function textoError(e) {
   return /^error:\s*/i.test(m) ? m : "Error: " + m;
 }
 
+// Errores que no dependen del trayecto concreto (red, token, URL mal puesta).
+function errorGeneral(e) {
+  const m = String((e && e.message) || e);
+  return m === "token" || m === "respuesta" || (e && (e.name === "AbortError" || e.name === "TypeError"));
+}
+
 // Envío como texto plano (petición simple): evita el preflight CORS, que Apps Script no admite.
 async function llamar(cfg, payload) {
   const ctrl = new AbortController();
@@ -379,10 +385,17 @@ async function sincronizar() {
     const cfg = cfgLeer();
     const pendientes = leer().filter((t) => t.sync === false);
     for (const t of pendientes) {
-      await llamar(cfg, { id: String(t.id), fecha: t.fecha, tipo: t.tipo, ciudad: t.ciudad,
-        lineaCodigo: t.lineaCodigo, lineaNombre: t.lineaNombre, origen: t.origen, destino: t.destino,
-        km: t.km, espera: t.espera, trayecto: t.trayecto });
-      marcarSincronizado(t.id);
+      try {
+        await llamar(cfg, { id: String(t.id), fecha: t.fecha, tipo: t.tipo, ciudad: t.ciudad,
+          lineaCodigo: t.lineaCodigo, lineaNombre: t.lineaNombre, origen: t.origen, destino: t.destino,
+          km: t.km, espera: t.espera, trayecto: t.trayecto });
+        marcarSincronizado(t.id);
+      } catch (e) {
+        // Fallos de conexión o de configuración afectan a todos: se para y se reintenta luego.
+        // Si Google rechaza solo este trayecto, se sigue con los demás para no bloquear la cola.
+        if (errorGeneral(e)) throw e;
+        ultimoError = textoError(e);
+      }
     }
   } catch (e) {
     ultimoError = textoError(e);
@@ -502,10 +515,12 @@ $("exportar").addEventListener("click", () => {
   const lista = leer();
   if (!lista.length) return alert("No hay trayectos que exportar.");
   const cab = ["fecha", "tipo", "ciudad", "linea", "origen", "destino", "km", "espera_min", "trayecto_min"];
+  // Formato de Excel en espa\u00f1ol: separador \u00ab;\u00bb y coma decimal, para que abra en columnas.
   const q = (v) => '"' + String(v ?? "").replace(/"/g, '""') + '"';
+  const kmCsv = (km) => (km === null || km === undefined ? "" : String(km).replace(".", ","));
   const filas = lista.map((t) =>
-    [t.fecha, t.tipo, t.ciudad, t.lineaCodigo, t.origen, t.destino, t.km ?? "", t.espera, t.trayecto].map(q).join(","));
-  const blob = new Blob(["\ufeff" + [cab.join(","), ...filas].join("\n")], { type: "text/csv;charset=utf-8" });
+    [t.fecha, t.tipo, t.ciudad, t.lineaCodigo, t.origen, t.destino, kmCsv(t.km), t.espera, t.trayecto].map(q).join(";"));
+  const blob = new Blob(["\ufeff" + [cab.join(";"), ...filas].join("\r\n")], { type: "text/csv;charset=utf-8" });
   const a = document.createElement("a");
   a.href = URL.createObjectURL(blob);
   a.download = "trayectos.csv";
@@ -515,7 +530,17 @@ $("exportar").addEventListener("click", () => {
 
 /* ---------- Arranque ---------- */
 
-el.fecha.value = hoyLocal();
+// La app puede quedarse abierta en segundo plano varios días: al volver, si la fecha
+// sigue siendo la que pusimos por defecto (no la cambió el usuario), se pasa a hoy.
+let fechaPorDefecto = hoyLocal();
+el.fecha.value = fechaPorDefecto;
+function actualizarFecha() {
+  const hoy = hoyLocal();
+  if (hoy !== fechaPorDefecto && el.fecha.value === fechaPorDefecto) el.fecha.value = hoy;
+  fechaPorDefecto = hoy;
+}
+document.addEventListener("visibilitychange", () => { if (!document.hidden) actualizarFecha(); });
+window.addEventListener("pageshow", actualizarFecha);
 migrar();
 { const c = cfgLeer(); ui.url.value = c.url || ""; ui.token.value = c.token || ""; }
 render();
