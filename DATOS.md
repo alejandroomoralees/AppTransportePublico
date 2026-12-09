@@ -16,7 +16,7 @@ ofrecen tal como se publicaron, sin garantía de que sean exactos, completos o a
 | `tussam-sevilla.json`, `metrocentro-sevilla.json` | TUSSAM, vía el Punto de Acceso Nacional de Transporte Multimodal | [Licencia de datos abiertos del Ministerio de Transportes](https://nap.transportes.gob.es/licencia-datos). Atribución: «Powered by MITRAMS» con enlace a [transportes.gob.es](https://www.transportes.gob.es). | oct. 2026 |
 | `metro-granada.json` | Agencia de Obra Pública de la Junta de Andalucía | Datos abiertos de la Junta de Andalucía. Atribución: «Origen de los datos: Junta de Andalucía». | oct. 2026 |
 | `tmb-barcelona-metro.json`, `tmb-barcelona-bus.json` | Transports Metropolitans de Barcelona (TMB) | Condiciones del [portal de desarrolladores de TMB](https://developer.tmb.cat). Atribución: «Origen de los datos: TMB». | oct. 2026 |
-| `urbano-cadiz.json`, `manual/urbano-cadiz.txt` | © colaboradores de [OpenStreetMap](https://www.openstreetmap.org/copyright) (líneas 2, 3, 5 y 7) y orden de paradas del Ayuntamiento de Cádiz | [ODbL 1.0](https://opendatacommons.org/licenses/odbl/1-0/). Estos ficheros se ofrecen bajo ODbL. | dic. 2026 |
+| `urbano-cadiz.json`, `manual/urbano-cadiz.txt` | © colaboradores de [OpenStreetMap](https://www.openstreetmap.org/copyright) (todas las líneas) y orden de paradas del Ayuntamiento de Cádiz | [ODbL 1.0](https://opendatacommons.org/licenses/odbl/1-0/). Estos ficheros se ofrecen bajo ODbL. | dic. 2026 |
 | `madrid-metro.json` (línea 3), `manual/madrid-metro.txt` | Coordenadas de estaciones tomadas de Wikipedia | Datos de hecho (coordenadas). | sept. 2026 |
 
 La app muestra estas atribuciones en «Información → Fuentes de los datos» y en la nota del
