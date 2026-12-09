@@ -75,16 +75,80 @@ def stop_offset(lat, lon, pts, cum, start_idx):
     return best_off, best_i, dist_m
 
 
+M_POR_GRADO = math.pi / 180 * R_TIERRA
+MARGEN_CANDIDATOS = 300   # m: pasadas del trazado que se consideran para cada parada
+MAX_CANDIDATOS = 12
+PESO_AVANCE = 0.005       # m de coste por m de trazado y parada: si la linea pasa dos veces junto a
+                          # una parada, solo se elige la pasada posterior si queda claramente mas cerca
+TOLERANCIA_RETROCESO = 50  # m que una parada puede proyectarse antes que la anterior sin penalizar
+
+
+def candidatos(lat, lon, pts, cum):
+    """Posibles puntos del trazado para una parada: el minimo local de distancia de cada
+    pasada cercana (una linea puede pasar varias veces junto a la misma parada).
+    Devuelve [(metros_a_lo_largo, distancia_m)] ordenado por metros."""
+    k = math.cos(math.radians(lat))
+    px, py = lon * k, lat
+    proy = []
+    for i in range(len(pts) - 1):
+        t, d2 = project(px, py, pts[i][1] * k, pts[i][0], pts[i + 1][1] * k, pts[i + 1][0])
+        proy.append((cum[i] + t * (cum[i + 1] - cum[i]), math.sqrt(d2) * M_POR_GRADO))
+    dmin = min(d for _, d in proy)
+    minimos = []
+    for i, (off, d) in enumerate(proy):
+        if d > dmin + MARGEN_CANDIDATOS:
+            continue
+        antes = proy[i - 1][1] if i > 0 else math.inf
+        despues = proy[i + 1][1] if i + 1 < len(proy) else math.inf
+        if d < antes and d <= despues:      # primer punto de cada valle
+            minimos.append((off, d))
+    minimos = sorted(minimos, key=lambda c: c[1])[:MAX_CANDIDATOS]
+    return sorted(minimos)
+
+
 def paradas_con_offset(seq, stops, pts):
     """seq: ids de parada en orden. pts: [(lat, lon)] del trazado.
     Devuelve ([[id, metros_desde_el_inicio_del_trazado], ...], distancia_maxima_parada_trazado_m).
-    Sin trazado, acumula linea recta entre paradas consecutivas (y devuelve None como distancia)."""
+    Sin trazado, acumula linea recta entre paradas consecutivas (y devuelve None como distancia).
+
+    Con trazado, elige para todas las paradas a la vez la combinacion de pasadas que respeta el
+    orden y deja las paradas mas cerca del trazado (programacion dinamica). Asi una parada no
+    salta a una pasada posterior por la misma calle solo porque alli quede unos metros mas cerca."""
     out = []
     if len(pts) >= 2:
         cum = cumulative(pts)
-        start, last_off, peor = 0, 0.0, 0.0
-        for s in seq:
-            off, start, d = stop_offset(float(stops[s]["stop_lat"]), float(stops[s]["stop_lon"]), pts, cum, start)
+        cands = [candidatos(float(stops[s]["stop_lat"]), float(stops[s]["stop_lon"]), pts, cum) for s in seq]
+        # Para cada candidato de la parada actual: coste acumulado, candidato previo elegido y
+        # distancia efectiva de la parada al trazado. Retroceder por el trazado no es posible:
+        # se tolera un poco (paradas casi en el mismo punto) y, mas alla, cuenta como alejarse
+        # del trazado, para que un trazado al reves o que no encaja de mas de 300 m y se descarte.
+        coste = [d + PESO_AVANCE * off for off, d in cands[0]]
+        pasos = [[(None, d) for _, d in cands[0]]]
+        for n in range(1, len(seq)):
+            nuevo, paso = [], []
+            for off, d in cands[n]:
+                mejor = (math.inf, None, d)
+                for j, (off0, _) in enumerate(cands[n - 1]):
+                    atras = off0 - off
+                    if atras <= TOLERANCIA_RETROCESO:
+                        c, ef = coste[j] + d + PESO_AVANCE * off, d
+                    else:
+                        c, ef = coste[j] + d + PESO_AVANCE * off + atras + 1000, d + atras
+                    if c < mejor[0]:
+                        mejor = (c, j, ef)
+                nuevo.append(mejor[0])
+                paso.append(mejor[1:])
+            coste = nuevo
+            pasos.append(paso)
+        j = min(range(len(coste)), key=lambda i: coste[i])
+        elegidos = []
+        for n in range(len(seq) - 1, -1, -1):
+            previo, ef = pasos[n][j]
+            elegidos.append((cands[n][j][0], ef))
+            j = previo
+        elegidos.reverse()
+        last_off, peor = 0.0, 0.0
+        for s, (off, d) in zip(seq, elegidos):
             off = max(off, last_off)  # nunca retrocede
             last_off = off
             peor = max(peor, d)
