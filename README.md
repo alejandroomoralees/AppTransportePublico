@@ -202,3 +202,9 @@ Dos filas opcionales para casos puntuales:
 
 Cada vez que cambies cualquier archivo, sube `VERSION` en `sw.js`; si no, el iPhone
 seguirá mostrando la versión cacheada.
+
+## Licencia
+
+© 2026 Alejandro Morales. Todos los derechos reservados. El código es visible, pero no se
+permite copiarlo, modificarlo, distribuirlo ni usarlo sin permiso del autor. Consulta
+[LICENSE](LICENSE).
