@@ -52,6 +52,11 @@ Si cambias `Code.gs` más adelante, copiar el código a Apps Script desde GitHub
 origen, destino, km, espera_min, trayecto_min, registrado_en`. Las columnas `anio`, `mes`
 y `dia_semana` están para facilitar las tablas dinámicas del análisis anual.
 
+**Si convertiste la hoja en una tabla** (*Formato → Convertir en tabla*) y alguna columna es de
+tipo «Texto», Sheets no deja guardar fechas en ella. El script lo detecta y guarda ese valor
+como texto (p. ej. `2026-12-10`); para que `fecha` y `registrado_en` sean fechas de verdad, pon
+esas columnas de la tabla como tipo «Fecha» o «Fecha y hora».
+
 **Borrar en la app no borra en la hoja.** La hoja es el registro histórico; si quieres quitar
 una fila, hazlo en la propia hoja.
 
