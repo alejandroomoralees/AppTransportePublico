@@ -8,16 +8,18 @@ Examples:
   python build_madrid_buses.py gtfs_emtmadrid data/emt-madrid.json
 """
 import json
+import math
 import os
 import re
 import sys
 from collections import defaultdict
-from gtfs_lib import Fuente, paradas_con_offset
+from gtfs_lib import MAX_TRAMOS_REPETIDOS, Fuente, paradas_con_offset, prioridad, sinuosidad, tramos_repetidos, un_recorrido
 
 if len(sys.argv) not in (3, 4):
     sys.exit(__doc__)
 GTFS, OUT = sys.argv[1:3]
 PREFIX = sys.argv[3] if len(sys.argv) == 4 else ""
+MAX_WINDING_RATIO = 2
 source = Fuente(GTFS)
 routes = {r["route_id"]: r for r in source.filas("routes.txt")
           if r.get("route_type") == "3" and r["route_id"].startswith(PREFIX)}
@@ -30,13 +32,17 @@ if not routes or not trips:
 seqs = defaultdict(list)
 for trip_id, sequence, stop_id in source.stop_times_de(set(trips)):
     seqs[trip_id].append((sequence, stop_id))
-seqs = {tid: [sid for _, sid in sorted(rows)] for tid, rows in seqs.items()}
+seqs = {tid: un_recorrido([sid for _, sid in sorted(rows)]) for tid, rows in seqs.items()}
 groups = defaultdict(list)
 for tid, trip in trips.items():
     if tid in seqs:
         groups[(trip["route_id"], trip.get("direction_id") or "0", trip.get("shape_id") or "")].append(tid)
-best = {key: max(ids, key=lambda tid: len(seqs[tid])) for key, ids in groups.items()}
+best = {key: max(ids, key=lambda tid: prioridad(seqs[tid])) for key, ids in groups.items()}
 print(f"Patterns: {len(best)}")
+for (route_id, direction, shape_id), tid in sorted(best.items()):
+    if tramos_repetidos(seqs[tid]) > MAX_TRAMOS_REPETIDOS:
+        print(f"  !! {routes[route_id].get('route_short_name')} direction {direction} shape {shape_id}: "
+              f"trip {tid} mixes several runs ({len(seqs[tid])} stops); review it by hand")
 
 stops_all = {s["stop_id"]: s for s in source.filas("stops.txt")}
 needed_shapes = {key[2] for key in best if key[2]}
@@ -59,17 +65,19 @@ for route_id, route_groups in routes_by_id.items():
     entry = {"code": code, "name": re.sub(r"\s*-\s*", " – ", long_name),
              "color": route.get("route_color") or "555555",
              "textColor": route.get("route_text_color") or "FFFFFF", "dirs": {}}
-    seen_sequences = {}
+    seen_sequences, variants = {}, defaultdict(int)
     for _, direction, shape_id in route_groups:
         tid = best[(route_id, direction, shape_id)]
         sequence = [sid for sid in seqs[tid] if sid in stops_all]
         if len(sequence) < 2:
             continue
         points = [(lat, lon) for _, lat, lon in shape_points.get(shape_id, [])]
-        candidates = [paradas_con_offset(sequence, stops_all, points),
-                     paradas_con_offset(sequence, stops_all, points[::-1])]
-        result, worst = min(candidates, key=lambda item: item[1])
-        approx = len(points) < 2 or worst > 300
+        result, worst = None, math.inf              # without a shape there is nothing to fit
+        if len(points) >= 2:
+            candidates = [paradas_con_offset(sequence, stops_all, points),
+                         paradas_con_offset(sequence, stops_all, points[::-1])]
+            result, worst = min(candidates, key=lambda item: item[1])
+        approx = worst > 300
         if approx:
             result, _ = paradas_con_offset(sequence, stops_all, [])
         signature = (direction, tuple(sequence))
@@ -82,15 +90,23 @@ for route_id, route_groups in routes_by_id.items():
             old_data, old_worst = previous
             if approx and not old_data.get("aprox") or approx == old_data.get("aprox", False) and worst >= old_worst:
                 continue
-            entry["dirs"].pop(old_data["key"], None)
-        key = direction
-        if key in entry["dirs"]:
-            key = f"{direction}-{len(entry['dirs'])}"
-        candidate["_key"] = key
-        entry["dirs"][key] = {k: v for k, v in candidate.items() if k != "_key"}
+            key = old_data["key"]                     # takes the place of the one it improves
+        else:
+            key = f"{direction}-{variants[direction]}" if variants[direction] else direction
+            variants[direction] += 1
+        entry["dirs"][key] = candidate
         seen_sequences[signature] = (dict(candidate, key=key), worst)
-        if approx:
-            approx_count += 1
+    # Some trips mix outward and return runs: they do not fit their shape and zigzag between both.
+    # They are useless when the same direction has patterns that do fit.
+    winding = {key: sinuosidad(pattern["stops"], stops_all) for key, pattern in entry["dirs"].items()}
+    for key, pattern in list(entry["dirs"].items()):
+        fitted = [winding[k] for k, p in entry["dirs"].items() if k.split("-")[0] == key.split("-")[0] and not p.get("aprox")]
+        if pattern.get("aprox") and fitted and winding[key] > MAX_WINDING_RATIO * max(fitted):
+            print(f"  Dropped {code}/{key}: it zigzags {winding[key]:.1f}x its extent, its fitted variants {max(fitted):.1f}x")
+            del entry["dirs"][key]
+    for pattern in entry["dirs"].values():
+        sequence = [sid for sid, _ in pattern["stops"]]
+        approx_count += bool(pattern.get("aprox"))
         if sequence[0] == sequence[-1]:
             entry["circular"] = True
         used_stops.update(sequence)
