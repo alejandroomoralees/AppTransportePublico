@@ -160,6 +160,11 @@ python3 scripts/build_madrid_buses.py gtfs_emtmadrid data/emt-madrid.json
 El generador usa todas las rutas de autobús del feed y sigue `shapes.txt`. Los sentidos con
 trazado ausente o a más de 300 m de las paradas se marcan como aproximados.
 
+El feed del CRTM junta a veces varias expediciones en un mismo viaje (hasta 25), seguidas,
+entrelazadas o mezclando ida y vuelta. El generador se queda con un solo recorrido y descarta los
+que van y vienen sin seguir el trazado; si no puede resolver alguno, avisa con «!!».
+En los datos actuales, la línea 483 trae las paradas desordenadas de origen, así que sus km no son fiables.
+
 ### Regenerar Metro y autobús de Barcelona (TMB)
 
 ```bash
@@ -202,6 +207,17 @@ Dos filas opcionales para casos puntuales:
 1. Genera su JSON con el script que corresponda y guárdalo en `data/`.
 2. En `app.js`, dentro de `CIUDADES`, añade `data: "data/su-archivo.json"` a la entrada.
 3. Añade el archivo a `ARCHIVOS` en `sw.js` y sube `VERSION`.
+
+## Comprobar los cambios
+
+```bash
+node --test                            # lógica de la app y coherencia de los datos
+python3 -m unittest discover tests     # generadores de datos
+```
+
+No hay que instalar nada más que Node y Python. GitHub los ejecuta también en cada pull request.
+Los cálculos (km, nombres de los sentidos, colores, CSV) están en `logica.js`; `app.js` se ocupa
+de la pantalla, el almacenamiento y la sincronización.
 
 ## Actualizar la app tras cambios
 

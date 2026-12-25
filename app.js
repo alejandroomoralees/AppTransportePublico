@@ -91,6 +91,11 @@ function mostrarKmBoton(km, aprox) {
 const escapeHtml = (s) =>
   String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 
+function insignia(codigo, color, colorTexto) {
+  const { fondo, texto } = coloresInsignia(color, colorTexto);
+  return `<span class="badge" style="background:${fondo};color:${texto}">${escapeHtml(codigo)}</span>`;
+}
+
 /* ---------- Carga de datos GTFS ---------- */
 
 async function cargarDatos(url) {
@@ -109,6 +114,9 @@ function resetDesde(nivel) {
     el.wrapOtro.hidden = true; el.otroTexto.value = "";
     datos = null;
     cargaActual++;           // descarta cualquier carga de líneas que siga en curso
+    cargando = false;
+    // «Otro» y «Otra línea» los ocultan: al empezar de nuevo se vuelve al formulario completo.
+    el.wrapLinea.hidden = el.wrapSentido.hidden = el.wrapOrigen.hidden = el.wrapDestino.hidden = false;
   }
   if (nivel <= 2) fillSelect(el.linea, [], "—");
   if (nivel <= 3) fillSelect(el.sentido, [], "—");
@@ -140,11 +148,13 @@ el.tipo.addEventListener("change", () => {
 });
 
 let cargaActual = 0;        // cada cambio de operador invalida las cargas anteriores aún en curso
+let cargando = false;       // las líneas del operador elegido aún no han llegado
 
 el.ciudad.addEventListener("change", async () => {
   resetDesde(2);
   datos = null;                                   // nunca reutilizar las líneas del operador anterior
   const carga = ++cargaActual;
+  cargando = false;
   const cfg = (CIUDADES[el.tipo.value] || []).find((c) => c.nombre === el.ciudad.value);
   if (!cfg) return;
 
@@ -158,16 +168,21 @@ el.ciudad.addEventListener("change", async () => {
   }
   el.wrapLinea.hidden = el.wrapSentido.hidden = el.wrapOrigen.hidden = el.wrapDestino.hidden = false;
 
+  cargando = true;
+  fillSelect(el.linea, [], "Cargando líneas…");
   let cargados;
   try {
     cargados = await cargarDatos(cfg.data);
   } catch (e) {
     if (carga !== cargaActual) return;            // el usuario ya eligió otro operador
+    cargando = false;
+    fillSelect(el.linea, [], "—");
     mostrarError(e.message + ". Puedes guardar el trayecto con km manuales.");
     el.wrapKmManual.hidden = false;
     return;
   }
   if (carga !== cargaActual) return;              // llegó tarde: ya se eligió otro operador
+  cargando = false;
   datos = cargados;
 
   const lineas = Object.entries(datos.routes)
@@ -185,16 +200,7 @@ el.linea.addEventListener("change", () => {
   if (!datos || !el.linea.value || manual) return;
   const ruta = datos.routes[el.linea.value];
 
-  // Un sentido por cada dirección del GTFS, etiquetado "Origen → Destino" salvo que el propio
-  // operador traiga un headsign fijado a mano (p. ej. cuando la cabecera real de línea no
-  // coincide con el nombre de la primera/última parada).
-  const sentidos = Object.keys(ruta.dirs).sort().map((dir) => {
-    const d = ruta.dirs[dir];
-    if (d.headsign) return [dir, d.headsign];
-    const ini = datos.stops[d.stops[0][0]][0];
-    const fin = datos.stops[d.stops[d.stops.length - 1][0]][0];
-    return [dir, ini + " → " + fin];
-  });
+  const sentidos = etiquetasSentidos(datos, ruta);
   fillSelect(el.sentido, sentidos, "Selecciona el sentido…");
   if (sentidos.length === 1) { el.sentido.value = sentidos[0][0]; el.sentido.dispatchEvent(new Event("change")); }
 });
@@ -202,47 +208,17 @@ el.linea.addEventListener("change", () => {
 el.sentido.addEventListener("change", () => {
   resetDesde(4);
   if (!datos || !el.linea.value || el.sentido.value === "") return;
-  const stops = datos.routes[el.linea.value].dirs[el.sentido.value].stops;
-  const paradas = stops.map(([sid]) => [sid, datos.stops[sid][0]]);
+  // El valor de cada opción es la posición en la lista: la línea puede pasar dos veces por una parada.
+  const paradas = etiquetasParadas(datos, listaActual()).map((nombre, i) => [i, nombre]);
   fillSelect(el.origen, paradas, "Parada de origen…");
   fillSelect(el.destino, paradas, "Parada de destino…");
 });
 
 /* ---------- Cálculo de km ---------- */
 
-// Un sentido es circular si termina donde empieza: misma parada, o paradas a menos de
-// 200 m (algunos GTFS usan ids distintos para el andén de salida y el de llegada).
-// Se mira por sentido y no por línea: en una línea marcada «circular» puede haber
-// sentidos o ramales que no cierran el bucle.
-function esCircular(rutaId, dir) {
-  const lista = datos.routes[rutaId].dirs[dir].stops;
-  if (lista.length < 2) return false;
-  const a = lista[0][0], z = lista[lista.length - 1][0];
-  if (a === z) return true;
-  const pa = datos.stops[a], pz = datos.stops[z];
-  if (!pa || !pz || pa[1] == null || pz[1] == null) return false;
-  const rad = Math.PI / 180;
-  const dLat = (pz[1] - pa[1]) * rad;
-  const dLon = (pz[2] - pa[2]) * rad * Math.cos(((pa[1] + pz[1]) / 2) * rad);
-  return Math.hypot(dLat, dLon) * 6371000 < 200;
-}
-
-// Metros a lo largo del trazado entre origen y destino dentro del sentido elegido.
-// El destino debe ir DESPUÉS del origen en ese sentido (salvo en sentidos circulares).
-function calcularKm(rutaId, dir, origen, destino) {
-  const lista = datos.routes[rutaId].dirs[dir].stops;
-  const circular = esCircular(rutaId, dir);
-  const i = lista.findIndex(([s]) => s === origen);
-  const j = origen === destino && circular
-    ? lista.map(([s]) => s).lastIndexOf(destino)
-    : lista.findIndex(([s]) => s === destino);
-  if (i < 0 || j < 0) return null;
-  const total = lista[lista.length - 1][1] - lista[0][1];
-  if (origen === destino && circular && j === i) return total / 1000;
-  if (j < i && circular) return (total - lista[i][1] + lista[j][1]) / 1000;
-  if (j <= i) return null;
-  return (lista[j][1] - lista[i][1]) / 1000;
-}
+// Paradas del sentido elegido: [[id_parada, metros], ...]
+const listaActual = () => datos.routes[el.linea.value].dirs[el.sentido.value].stops;
+const nombreParada = (sel) => datos.stops[listaActual()[sel.value][0]][0];
 
 function actualizarKm() {
   kmActual = null;
@@ -251,13 +227,11 @@ function actualizarKm() {
   mostrarError("");
   if (!datos || !el.linea.value || el.sentido.value === "" || !el.origen.value || !el.destino.value) return;
 
-  if (el.origen.value === el.destino.value && !esCircular(el.linea.value, el.sentido.value)) {
-    mostrarError("El origen y el destino son la misma parada.");
-    return;
-  }
-  const km = calcularKm(el.linea.value, el.sentido.value, el.origen.value, el.destino.value);
+  const km = calcularKm(datos, listaActual(), Number(el.origen.value), Number(el.destino.value));
   if (km === null) {
-    mostrarError("En este sentido el destino queda antes que el origen. Cambia el sentido o intercambia las paradas.");
+    mostrarError(el.origen.value === el.destino.value
+      ? "El origen y el destino son la misma parada."
+      : "En este sentido el destino queda antes que el origen. Cambia el sentido o intercambia las paradas.");
     return;
   }
   kmActual = km;
@@ -267,10 +241,9 @@ function actualizarKm() {
     ? "Aproximado: suma de distancias entre paradas"
     : "Siguiendo el trazado de la línea";
   const ruta = datos.routes[el.linea.value];
-  el.kmRuta.style.setProperty("--linea", "#" + (ruta.color || "007AFF"));
-  el.kmRuta.innerHTML =
-    `<span class="badge" style="background:#${escapeHtml(ruta.color || "007AFF")};color:#${escapeHtml(ruta.textColor || "FFFFFF")}">${escapeHtml(ruta.code)}</span>` +
-    `<ol><li>${escapeHtml(datos.stops[el.origen.value][0])}</li><li>${escapeHtml(datos.stops[el.destino.value][0])}</li></ol>`;
+  el.kmRuta.style.setProperty("--linea", coloresInsignia(ruta.color).fondo);
+  el.kmRuta.innerHTML = insignia(ruta.code, ruta.color, ruta.textColor) +
+    `<ol><li>${escapeHtml(nombreParada(el.origen))}</li><li>${escapeHtml(nombreParada(el.destino))}</li></ol>`;
   el.resultado.hidden = false;
   mostrarKmBoton(km, aprox);
 }
@@ -287,6 +260,7 @@ el.form.addEventListener("submit", (ev) => {
   ev.preventDefault();
   mostrarError("");
   if (!el.tipo.value) return mostrarError("Selecciona el tipo de transporte.");
+  if (cargando) return mostrarError("Las líneas aún se están cargando. Espera un momento y vuelve a guardar.");
 
   const cfg = (CIUDADES[el.tipo.value] || []).find((c) => c.nombre === el.ciudad.value);
   let km = kmActual;
@@ -303,6 +277,7 @@ el.form.addEventListener("submit", (ev) => {
   if (esOtra && !el.lineaOtra.value.trim()) return mostrarError("Indica qué línea es.");
 
   const ruta = datos && el.linea.value && !esOtra ? datos.routes[el.linea.value] : null;
+  const colores = ruta && coloresInsignia(ruta.color, ruta.textColor);
   const registro = {
     id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6),
     sync: false,
@@ -311,10 +286,10 @@ el.form.addEventListener("submit", (ev) => {
     ciudad: cfg && cfg.otro ? el.ciudad.value + ": " + el.otroTexto.value.trim() : el.ciudad.value,
     lineaCodigo: ruta ? ruta.code : (esOtra ? el.lineaOtra.value.trim() : ""),
     lineaNombre: ruta ? ruta.name : "",
-    color: ruta ? "#" + ruta.color : "",
-    colorTexto: ruta ? "#" + (ruta.textColor || "FFFFFF") : "",
-    origen: ruta && el.origen.value ? datos.stops[el.origen.value][0] : "",
-    destino: ruta && el.destino.value ? datos.stops[el.destino.value][0] : "",
+    color: ruta ? colores.fondo : "",
+    colorTexto: ruta ? colores.texto : "",
+    origen: ruta ? nombreParada(el.origen) : "",
+    destino: ruta ? nombreParada(el.destino) : "",
     km: km === null ? null : Math.round(km * 10) / 10,
     aprox: !!(ruta && (datos.aprox || datos.routes[el.linea.value].dirs[el.sentido.value].aprox)),
     espera: parseInt(el.espera.value, 10) || 0,
@@ -499,8 +474,7 @@ function render() {
   }
   el.historial.innerHTML = lista.map((t) => {
     const fecha = new Date(t.fecha + "T00:00:00").toLocaleDateString("es-ES", { day: "numeric", month: "short", year: "numeric" });
-    const badge = t.lineaCodigo
-      ? `<span class="badge" style="background:${escapeHtml(t.color || "#0b5fff")};color:${escapeHtml(t.colorTexto || "#fff")}">${escapeHtml(t.lineaCodigo)}</span>` : "";
+    const badge = t.lineaCodigo ? insignia(t.lineaCodigo, t.color, t.colorTexto) : "";
     const ruta = t.origen ? `${escapeHtml(t.origen)} → ${escapeHtml(t.destino)}` : escapeHtml(t.tipo);
     const kmTxt = t.km === null ? "km sin indicar" : (t.aprox ? "≈ " : "") + t.km.toFixed(1).replace(".", ",") + " km";
     const marca = t.sync === true ? ' · <span class="ok">✓ en Sheets</span>'
@@ -547,13 +521,7 @@ $("borrarTodo").addEventListener("click", () => {
 $("exportar").addEventListener("click", () => {
   const lista = leer();
   if (!lista.length) return alert("No hay trayectos que exportar.");
-  const cab = ["fecha", "tipo", "ciudad", "linea", "origen", "destino", "km", "espera_min", "trayecto_min"];
-  // Formato de Excel en espa\u00f1ol: separador \u00ab;\u00bb y coma decimal, para que abra en columnas.
-  const q = (v) => '"' + String(v ?? "").replace(/"/g, '""') + '"';
-  const kmCsv = (km) => (km === null || km === undefined ? "" : String(km).replace(".", ","));
-  const filas = lista.map((t) =>
-    [t.fecha, t.tipo, t.ciudad, t.lineaCodigo, t.origen, t.destino, kmCsv(t.km), t.espera, t.trayecto].map(q).join(";"));
-  const blob = new Blob(["\ufeff" + [cab.join(";"), ...filas].join("\r\n")], { type: "text/csv;charset=utf-8" });
+  const blob = new Blob(["\ufeff" + aCsv(lista)], { type: "text/csv;charset=utf-8" });
   const a = document.createElement("a");
   a.href = URL.createObjectURL(blob);
   a.download = "trayectos.csv";
