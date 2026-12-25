@@ -5,6 +5,7 @@ Usage: python build_barcelona_gtfs.py GTFS_DIR ROUTE_TYPES OUTPUT
 Example: python build_barcelona_gtfs.py gtfs_barcelona 1,7 data/tmb-barcelona-metro.json
 """
 import json
+import math
 import os
 import re
 import sys
@@ -50,6 +51,7 @@ for line in sorted({key[0] for key in best}, key=line_key):
     name = re.sub(r"\s*-\s*", " – ", long_name)
     entry = {"code": line, "name": name, "color": representative.get("route_color") or "555555",
              "textColor": representative.get("route_text_color") or "FFFFFF", "dirs": {}}
+    fitted = {}                                      # stop sequence -> (key, distance to the shape)
     for direction, shape in enumerate(shapes):
         sequence = [sid for sid in seqs[best[(line, shape)]] if sid in stops_all]
         if len(sequence) < 2:
@@ -58,13 +60,18 @@ for line in sorted({key[0] for key in best}, key=line_key):
         points = [(lat, lon) for _, lat, lon in sorted(shape_points[shape])]
         candidates = [paradas_con_offset(sequence, stops_all, points), paradas_con_offset(sequence, stops_all, points[::-1])]
         result, worst = min(candidates, key=lambda c: c[1])
+        # Several shapes may serve the same stops: keep only the one that fits them best.
+        key, previous = fitted.get(tuple(sequence), (str(direction), math.inf))
+        if worst >= previous:
+            continue
+        fitted[tuple(sequence)] = (key, worst)
         approx = worst > 300
         if approx:
             result, _ = paradas_con_offset(sequence, stops_all, [])
         direction_data = {"headsign": "", "stops": result}
         if approx:
             direction_data["aprox"] = True
-        entry["dirs"][str(direction)] = direction_data
+        entry["dirs"][key] = direction_data
         used_stops.update(sequence)
         origin, destination = stops_all[sequence[0]], stops_all[sequence[-1]]
         print(f"{line:>8} sentido {direction}: {len(sequence):3} paradas | {origin['stop_name']} → {destination['stop_name']} | {(result[-1][1]-result[0][1])/1000:.1f} km | separación máx. {worst:.0f} m")

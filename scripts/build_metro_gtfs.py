@@ -9,7 +9,7 @@ import re
 import sys
 from collections import defaultdict
 
-from gtfs_lib import Fuente, hav, paradas_con_offset
+from gtfs_lib import Fuente, hav, paradas_con_offset, prioridad, un_recorrido
 
 if len(sys.argv) < 3:
     sys.exit(__doc__)
@@ -25,7 +25,7 @@ print(f"{len(routes)} rutas, {len(trips)} viajes")
 seqs = defaultdict(list)
 for tid, n, sid in fuente.stop_times_de(set(trips)):
     seqs[tid].append((n, sid))
-seqs = {tid: [sid for _, sid in sorted(rows)] for tid, rows in seqs.items()}
+seqs = {tid: un_recorrido([sid for _, sid in sorted(rows)]) for tid, rows in seqs.items()}
 
 # Elegir el viaje con más paradas para cada (línea, trazado).
 groups = defaultdict(list)
@@ -33,7 +33,7 @@ for tid, trip in trips.items():
     if tid in seqs and trip["shape_id"]:
         line = routes[trip["route_id"]]["route_short_name"]
         groups[(line, trip["shape_id"])].append(tid)
-best = {key: max(ids, key=lambda tid: len(seqs[tid])) for key, ids in groups.items()}
+best = {key: max(ids, key=lambda tid: prioridad(seqs[tid])) for key, ids in groups.items()}
 
 
 def rotate_loop(points, lat, lon):

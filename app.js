@@ -4,33 +4,34 @@
 
 // Opciones de ciudad/operador por tipo de transporte.
 // "data" apunta al JSON generado con scripts/build_gtfs.py, build_renfe.py o build_metro_gtfs.py.
+// "zona" es la ciudad de ZONAS (logica.js) en la que se ofrece.
 // Sin "data" => de momento el trayecto se registra sin línea/paradas y con km manuales.
 const CIUDADES = {
   "Autobús": [
-    { nombre: "Autobús de Cádiz", data: "data/urbano-cadiz.json" },   // urbano de Cádiz capital (líneas 1, 2, 3, 5 y 7; km aprox.)
-    { nombre: "Consorcio Bahía de Cádiz", data: "data/bahia-cadiz.json" },
-    { nombre: "TUSSAM Sevilla", data: "data/tussam-sevilla.json" },
-    { nombre: "Interurbanos de Madrid", data: "data/interurbanos-madrid.json" },
-    { nombre: "Autobuses urbanos de Madrid", data: "data/urbano-madrid.json" },
-    { nombre: "EMT Madrid", data: "data/emt-madrid.json" },
-    { nombre: "TMB Barcelona", data: "data/tmb-barcelona-bus.json" },
+    { nombre: "Autobús de Cádiz", zona: "Cádiz", data: "data/urbano-cadiz.json" },   // urbano de Cádiz capital (líneas 1, 2, 3, 5 y 7; km aprox.)
+    { nombre: "Consorcio Bahía de Cádiz", zona: "Cádiz", data: "data/bahia-cadiz.json" },
+    { nombre: "TUSSAM Sevilla", zona: "Sevilla", data: "data/tussam-sevilla.json" },
+    { nombre: "Interurbanos de Madrid", zona: "Madrid", data: "data/interurbanos-madrid.json" },
+    { nombre: "Autobuses urbanos de Madrid", zona: "Madrid", data: "data/urbano-madrid.json" },
+    { nombre: "EMT Madrid", zona: "Madrid", data: "data/emt-madrid.json" },
+    { nombre: "TMB Barcelona", zona: "Barcelona", data: "data/tmb-barcelona-bus.json" },
     { nombre: "Otro", otro: true },
   ],
   "Tranvía": [
-    { nombre: "Trambahía", data: "data/trambahia.json" },
-    { nombre: "Metrocentro Sevilla (T1)", data: "data/metrocentro-sevilla.json" },
-    { nombre: "Metro Ligero de Madrid", data: "data/metro-ligero-madrid.json" },
-    { nombre: "Metropolitano de Granada", data: "data/metro-granada.json" },
+    { nombre: "Trambahía", zona: "Cádiz", data: "data/trambahia.json" },
+    { nombre: "Metrocentro Sevilla (T1)", zona: "Sevilla", data: "data/metrocentro-sevilla.json" },
+    { nombre: "Metro Ligero de Madrid", zona: "Madrid", data: "data/metro-ligero-madrid.json" },
+    { nombre: "Metropolitano de Granada", zona: "Granada", data: "data/metro-granada.json" },
     { nombre: "Otro", otro: true },
   ],
   "Metro": [
-    { nombre: "Metro de Madrid", data: "data/madrid-metro.json" },   // líneas 1–12 y R
-    { nombre: "TMB Barcelona", data: "data/tmb-barcelona-metro.json" },
+    { nombre: "Metro de Madrid", zona: "Madrid", data: "data/madrid-metro.json" },   // líneas 1–12 y R
+    { nombre: "TMB Barcelona", zona: "Barcelona", data: "data/tmb-barcelona-metro.json" },
   ],
   "Tren": [
-    { nombre: "Cercanías de Cádiz", data: "data/cercanias-cadiz.json" },
-    { nombre: "Cercanías de Madrid", data: "data/cercanias-madrid.json" },
-    { nombre: "Rodalies de Catalunya", data: "data/rodalies-catalunya.json" },
+    { nombre: "Cercanías de Cádiz", zona: "Cádiz", data: "data/cercanias-cadiz.json" },
+    { nombre: "Cercanías de Madrid", zona: "Madrid", data: "data/cercanias-madrid.json" },
+    { nombre: "Rodalies de Catalunya", zona: "Barcelona", data: "data/rodalies-catalunya.json" },
     { nombre: "Otro", otro: true },
   ],
   "Otro": [
@@ -56,7 +57,7 @@ const el = {
   error: $("error"), form: $("form"), historial: $("historial"),
 };
 
-const cache = {};          // url -> datos GTFS
+const cache = {};          // url -> promesa con los datos GTFS
 let datos = null;          // datos del operador seleccionado
 let kmActual = null;       // km calculados del trayecto en pantalla
 
@@ -71,6 +72,7 @@ function fillSelect(sel, items, placeholder) {
   sel.append(new Option(placeholder, ""));
   items.forEach(([value, label]) => sel.append(new Option(label, value)));
   sel.disabled = items.length === 0;
+  pintarCampo(sel);
 }
 
 function mostrarError(msg) {
@@ -88,16 +90,33 @@ function mostrarKmBoton(km, aprox) {
   el.guardarKm.textContent = el.guardarKm.hidden ? "" : (aprox ? "≈ " : "") + km.toFixed(1).replace(".", ",") + " km";
 }
 
+const textoKm = (km) => km.toLocaleString("es-ES", { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+
+let timerAviso = null;
+function avisar(txt) {
+  const aviso = $("aviso");
+  aviso.textContent = txt;
+  aviso.classList.add("visible");
+  clearTimeout(timerAviso);
+  timerAviso = setTimeout(() => aviso.classList.remove("visible"), 3500);
+}
+
 const escapeHtml = (s) =>
   String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 
+function insignia(codigo, color, colorTexto) {
+  const { fondo, texto } = coloresInsignia(color, colorTexto);
+  return `<span class="badge" style="background:${fondo};color:${texto}">${escapeHtml(codigo)}</span>`;
+}
+
 /* ---------- Carga de datos GTFS ---------- */
 
-async function cargarDatos(url) {
-  if (cache[url]) return cache[url];
-  const r = await fetch(url);
-  if (!r.ok) throw new Error("No se pudieron cargar las líneas (" + r.status + ")");
-  return (cache[url] = await r.json());
+// Se guarda la promesa: si se pide dos veces seguidas, solo se descarga una.
+function cargarDatos(url) {
+  return (cache[url] = cache[url] || fetch(url).then((r) => {
+    if (!r.ok) throw new Error("No se pudieron cargar las líneas (" + r.status + ")");
+    return r.json();
+  }).catch((e) => { delete cache[url]; throw e; }));
 }
 
 /* ---------- Cascada de desplegables ---------- */
@@ -109,6 +128,9 @@ function resetDesde(nivel) {
     el.wrapOtro.hidden = true; el.otroTexto.value = "";
     datos = null;
     cargaActual++;           // descarta cualquier carga de líneas que siga en curso
+    cargando = false;
+    // «Otro» y «Otra línea» los ocultan: al empezar de nuevo se vuelve al formulario completo.
+    el.wrapLinea.hidden = el.wrapSentido.hidden = el.wrapOrigen.hidden = el.wrapDestino.hidden = false;
   }
   if (nivel <= 2) fillSelect(el.linea, [], "—");
   if (nivel <= 3) fillSelect(el.sentido, [], "—");
@@ -135,16 +157,22 @@ el.tipoOpciones.addEventListener("click", (ev) => {
 el.tipo.addEventListener("change", () => {
   actualizarTipoVisual();
   resetDesde(1);
-  const opciones = CIUDADES[el.tipo.value] || [];
+  const opciones = operadoresDe(el.tipo.value);
   fillSelect(el.ciudad, opciones.map((c) => [c.nombre, c.nombre]), "Selecciona…");
+  // Si en la ciudad elegida solo hay un operador de ese tipo, queda ya puesto.
+  const propios = opciones.filter((c) => !c.otro);
+  const unico = propios.length === 1 ? propios[0] : opciones.length === 1 ? opciones[0] : null;
+  if (unico) { el.ciudad.value = unico.nombre; el.ciudad.dispatchEvent(new Event("change")); }
 });
 
 let cargaActual = 0;        // cada cambio de operador invalida las cargas anteriores aún en curso
+let cargando = false;       // las líneas del operador elegido aún no han llegado
 
-el.ciudad.addEventListener("change", async () => {
+async function elegirOperador() {
   resetDesde(2);
   datos = null;                                   // nunca reutilizar las líneas del operador anterior
   const carga = ++cargaActual;
+  cargando = false;
   const cfg = (CIUDADES[el.tipo.value] || []).find((c) => c.nombre === el.ciudad.value);
   if (!cfg) return;
 
@@ -158,16 +186,21 @@ el.ciudad.addEventListener("change", async () => {
   }
   el.wrapLinea.hidden = el.wrapSentido.hidden = el.wrapOrigen.hidden = el.wrapDestino.hidden = false;
 
+  cargando = true;
+  fillSelect(el.linea, [], "Cargando líneas…");
   let cargados;
   try {
     cargados = await cargarDatos(cfg.data);
   } catch (e) {
     if (carga !== cargaActual) return;            // el usuario ya eligió otro operador
+    cargando = false;
+    fillSelect(el.linea, [], "—");
     mostrarError(e.message + ". Puedes guardar el trayecto con km manuales.");
     el.wrapKmManual.hidden = false;
     return;
   }
   if (carga !== cargaActual) return;              // llegó tarde: ya se eligió otro operador
+  cargando = false;
   datos = cargados;
 
   const lineas = Object.entries(datos.routes)
@@ -175,7 +208,8 @@ el.ciudad.addEventListener("change", async () => {
     .sort((a, b) => a[1].localeCompare(b[1], "es", { numeric: true }));
   fillSelect(el.linea, lineas, "Selecciona la línea…");
   el.linea.append(new Option("Otra línea (km a mano)", OTRA));
-});
+}
+el.ciudad.addEventListener("change", elegirOperador);
 
 el.linea.addEventListener("change", () => {
   resetDesde(3);
@@ -185,16 +219,7 @@ el.linea.addEventListener("change", () => {
   if (!datos || !el.linea.value || manual) return;
   const ruta = datos.routes[el.linea.value];
 
-  // Un sentido por cada dirección del GTFS, etiquetado "Origen → Destino" salvo que el propio
-  // operador traiga un headsign fijado a mano (p. ej. cuando la cabecera real de línea no
-  // coincide con el nombre de la primera/última parada).
-  const sentidos = Object.keys(ruta.dirs).sort().map((dir) => {
-    const d = ruta.dirs[dir];
-    if (d.headsign) return [dir, d.headsign];
-    const ini = datos.stops[d.stops[0][0]][0];
-    const fin = datos.stops[d.stops[d.stops.length - 1][0]][0];
-    return [dir, ini + " → " + fin];
-  });
+  const sentidos = etiquetasSentidos(datos, ruta);
   fillSelect(el.sentido, sentidos, "Selecciona el sentido…");
   if (sentidos.length === 1) { el.sentido.value = sentidos[0][0]; el.sentido.dispatchEvent(new Event("change")); }
 });
@@ -202,47 +227,278 @@ el.linea.addEventListener("change", () => {
 el.sentido.addEventListener("change", () => {
   resetDesde(4);
   if (!datos || !el.linea.value || el.sentido.value === "") return;
-  const stops = datos.routes[el.linea.value].dirs[el.sentido.value].stops;
-  const paradas = stops.map(([sid]) => [sid, datos.stops[sid][0]]);
+  // El valor de cada opción es la posición en la lista: la línea puede pasar dos veces por una parada.
+  const paradas = etiquetasParadas(datos, listaActual()).map((nombre, i) => [i, nombre]);
   fillSelect(el.origen, paradas, "Parada de origen…");
   fillSelect(el.destino, paradas, "Parada de destino…");
 });
 
+/* ---------- Hoja de selección con buscador ---------- */
+
+// Línea, sentido y paradas se eligen en una hoja con buscador. Los <select> siguen guardando el valor
+// (ocultos) y todo lo demás trabaja con ellos.
+const CAMPOS = ["linea", "sentido", "origen", "destino"];
+const hoja = { dlg: $("hoja"), titulo: $("hojaTitulo"), buscar: $("hojaBuscar"), lista: $("hojaLista"), sel: null, movida: false };
+let posicion = null;         // { lat, lon, cuando }: solo en memoria, para señalar la parada más cercana
+
+function pintarCampo(sel) {
+  const boton = document.querySelector(`[data-hoja="${sel.id}"]`);
+  if (!boton) return;
+  const ruta = sel === el.linea && datos && datos.routes[sel.value];
+  boton.disabled = sel.disabled;
+  boton.classList.toggle("vacio", !sel.value);
+  boton.firstElementChild.innerHTML = ruta
+    ? insignia(ruta.code, ruta.color, ruta.textColor) + escapeHtml(ruta.name)
+    : escapeHtml(sel.selectedOptions[0] ? sel.selectedOptions[0].text : "—");
+}
+
+function pintarHoja() {
+  const sel = hoja.sel, consulta = hoja.buscar.value;
+  const deParadas = sel === el.origen || sel === el.destino;
+  const opciones = [...sel.options].filter((o) => o.value !== "" && o.value !== OTRA);
+  const hallados = buscar(opciones.map((o) => o.text), consulta, sel === el.linea);
+  const actual = (valor) => (valor === sel.value ? ' aria-current="true"' : "");
+  hoja.lista.classList.toggle("buscando", !!consulta.trim());
+
+  let html;
+  if (deParadas) {
+    const lista = listaActual();
+    const reciente = posicion && Date.now() - posicion.cuando < 120000;
+    const cerca = reciente ? paradaCercana(datos, lista, posicion.lat, posicion.lon) : null;
+    const origen = sel === el.destino && el.origen.value !== "" ? Number(el.origen.value) : null;
+    hoja.lista.style.setProperty("--linea", coloresInsignia(datos.routes[el.linea.value].color).fondo);
+    html = hallados.map((i) => {
+      // Al elegir destino se ven los km desde el origen y se apagan las paradas a las que no se llega.
+      const km = origen === null ? null : calcularKm(datos, lista, origen, i);
+      let nota = "";
+      if (cerca && cerca.i === i && cerca.metros < 1500) nota = `<small class="cerca">a ${Math.max(10, Math.round(cerca.metros / 10) * 10)} m de ti</small>`;
+      if (km !== null) nota += `<small>${km.toFixed(1).replace(".", ",")} km</small>`;
+      else if (i === origen) nota += "<small>origen</small>";
+      return `<button type="button" class="opcion parada" data-valor="${i}"${actual(String(i))}${origen !== null && km === null ? " disabled" : ""}>` +
+        `<i></i><span class="txt">${escapeHtml(opciones[i].text)}</span>${nota}</button>`;
+    }).join("");
+  } else {
+    html = hallados.map((i) => {
+      const o = opciones[i], ruta = sel === el.linea && datos.routes[o.value];
+      return `<button type="button" class="opcion" data-valor="${escapeHtml(o.value)}"${actual(o.value)}>` +
+        (ruta ? insignia(ruta.code, ruta.color, ruta.textColor) : "") + `<span class="txt">${escapeHtml(ruta ? ruta.name : o.text)}</span></button>`;
+    }).join("");
+  }
+  if (!hallados.length) html = '<div class="hint">No hay resultados.</div>';
+  if (sel === el.linea) html += `<button type="button" class="opcion" data-valor="${OTRA}"${actual(OTRA)}><span class="txt">Otra línea (km a mano)</span></button>`;
+  hoja.lista.innerHTML = html;
+}
+
+// Deja a la vista lo ya elegido o, si no, la parada más cercana (origen) o la de origen (destino).
+function centrarHoja() {
+  const fila = hoja.lista.querySelector('[aria-current="true"]')
+    || (hoja.sel === el.destino && hoja.lista.querySelector(`[data-valor="${el.origen.value}"]`))
+    || (hoja.sel === el.origen && hoja.lista.querySelector(".cerca") && hoja.lista.querySelector(".cerca").parentElement);
+  hoja.lista.scrollTop = fila ? fila.offsetTop - hoja.lista.offsetTop - hoja.lista.clientHeight / 3 : 0;
+}
+
+function abrirHoja(sel) {
+  hoja.sel = sel;
+  hoja.movida = false;
+  hoja.titulo.textContent = $("t-" + sel.id).textContent;
+  hoja.buscar.value = "";
+  hoja.buscar.placeholder = sel === el.linea ? "Número o nombre" : "Buscar";
+  hoja.buscar.setAttribute("aria-label", "Buscar en " + hoja.titulo.textContent.toLowerCase());
+  hoja.buscar.hidden = sel.options.length < 10;
+  pintarHoja();
+  if (!hoja.dlg.open) hoja.dlg.showModal();
+  hoja.titulo.focus({ preventScroll: true });
+  centrarHoja();
+  if (posicion && (sel === el.origen || sel === el.destino)) {
+    navigator.geolocation.getCurrentPosition(({ coords }) => {
+      posicion = { lat: coords.latitude, lon: coords.longitude, cuando: Date.now() };
+      if (!hoja.dlg.open || hoja.sel !== sel) return;
+      const y = hoja.lista.scrollTop;
+      pintarHoja();
+      if (hoja.movida) hoja.lista.scrollTop = y; else centrarHoja();
+    }, () => {}, { timeout: 8000, maximumAge: 30000 });
+  }
+}
+
+hoja.lista.addEventListener("click", (ev) => {
+  const fila = ev.target.closest("[data-valor]");
+  if (!fila || fila.disabled) return;
+  hoja.sel.value = fila.dataset.valor;
+  hoja.sel.dispatchEvent(new Event("change"));
+  // Si falta algo por elegir después de este campo, se sigue en la misma hoja.
+  const falta = CAMPOS.slice(CAMPOS.indexOf(hoja.sel.id) + 1).map((id) => el[id]).find((s) => !s.value && !s.disabled);
+  if (falta) abrirHoja(falta); else hoja.dlg.close();
+});
+hoja.buscar.addEventListener("input", () => {
+  hoja.movida = true;
+  pintarHoja();
+  if (hoja.buscar.value.trim()) hoja.lista.scrollTop = 0; else centrarHoja();
+});
+["touchmove", "wheel"].forEach((t) => hoja.lista.addEventListener(t, () => { hoja.movida = true; }, { passive: true }));
+$("hojaCerrar").addEventListener("click", () => hoja.dlg.close());
+hoja.dlg.addEventListener("click", (ev) => { if (ev.target === hoja.dlg) hoja.dlg.close(); });     // toque fuera de la hoja
+document.querySelectorAll("[data-hoja]").forEach((b) => b.addEventListener("click", () => abrirHoja(el[b.dataset.hoja])));
+CAMPOS.forEach((id) => el[id].addEventListener("change", () => pintarCampo(el[id])));
+
+/* ---------- Ciudad: por ubicación o a mano ---------- */
+
+const ZONA_KEY = "trayectos.zona.v1";      // última ciudad usada y si se negó el permiso de ubicación
+const zonaUi = { sel: $("zona"), boton: $("ubicar"), msg: $("zonaMsg") };
+const zonaLeer = () => { try { return JSON.parse(localStorage.getItem(ZONA_KEY)) || {}; } catch { return {}; } };
+const zonaGuardar = (cambios) => localStorage.setItem(ZONA_KEY, JSON.stringify({ ...zonaLeer(), ...cambios }));
+let zonaAMano = false;       // elegida en el desplegable: la ubicación automática ya no la cambia
+
+// Operadores de un tipo en la ciudad elegida; «Otro» está siempre. Sin ciudad, todos.
+function operadoresDe(tipo) {
+  const zona = zonaUi.sel.value;
+  return (CIUDADES[tipo] || []).filter((c) => !zona || c.otro || c.zona === zona);
+}
+
+// Muestra solo los transportes de la ciudad. Lo ya rellenado se conserva si sigue siendo válido.
+function aplicarZona(zona) {
+  zonaUi.sel.value = zona;
+  zonaGuardar({ zona });
+  el.tipoOpciones.querySelectorAll("[data-tipo]").forEach((b) => {
+    b.hidden = b.dataset.tipo !== "Otro" && !operadoresDe(b.dataset.tipo).some((c) => !c.otro);
+  });
+  pintarHabituales();
+  if (!el.tipo.value) return;
+  const opciones = operadoresDe(el.tipo.value);
+  if (el.ciudad.value && opciones.some((c) => c.nombre === el.ciudad.value)) {
+    const elegido = el.ciudad.value;
+    fillSelect(el.ciudad, opciones.map((c) => [c.nombre, c.nombre]), "Selecciona…");
+    el.ciudad.value = elegido;
+    return;
+  }
+  if (el.tipoOpciones.querySelector(`[data-tipo="${el.tipo.value}"]`).hidden) el.tipo.value = "";
+  el.tipo.dispatchEvent(new Event("change"));
+}
+
+function ubicar(pedidaPorUsuario) {
+  const decir = (txt) => { zonaUi.msg.textContent = txt; zonaUi.msg.hidden = !txt; };
+  if (!navigator.geolocation) {
+    if (pedidaPorUsuario) decir("Este dispositivo no permite usar la ubicación. Elige la ciudad en la lista.");
+    return;
+  }
+  decir("Buscando tu ciudad…");
+  zonaUi.boton.disabled = true;
+  navigator.geolocation.getCurrentPosition(({ coords }) => {
+    zonaUi.boton.disabled = false;
+    zonaGuardar({ denegada: false });
+    posicion = { lat: coords.latitude, lon: coords.longitude, cuando: Date.now() };
+    // Si mientras tanto se eligió ciudad a mano o se empezó el formulario, no se toca nada.
+    if (!pedidaPorUsuario && (zonaAMano || el.tipo.value)) return decir("");
+    const zona = zonaCercana(coords.latitude, coords.longitude);
+    if (pedidaPorUsuario) zonaAMano = false;
+    aplicarZona(zona);
+    decir(zona ? "" : "No hay operadores con datos cerca de ti: se muestran todos.");
+  }, (e) => {
+    zonaUi.boton.disabled = false;
+    if (e.code === 1) zonaGuardar({ denegada: true });
+    if (!pedidaPorUsuario && zonaAMano) return decir("");
+    decir(e.code === 1
+      ? "Sin permiso de ubicación. Elige la ciudad en la lista."
+      : "No se ha podido obtener la ubicación. Elige la ciudad en la lista.");
+  }, { timeout: 10000, maximumAge: 300000 });         // basta una posición aproximada y reciente
+}
+
+zonaUi.sel.addEventListener("change", () => {
+  zonaAMano = true;
+  zonaUi.msg.hidden = true;
+  aplicarZona(zonaUi.sel.value);
+});
+zonaUi.boton.addEventListener("click", () => ubicar(true));
+
+/* ---------- Trayectos habituales ---------- */
+
+let repetibles = [];
+
+function pintarHabituales() {
+  const disponible = (t) => operadoresDe(t.tipo).some((c) => c.nombre === t.ciudad && c.data);
+  repetibles = habituales(leer().filter(disponible), 6);
+  $("habitualesCaja").hidden = !repetibles.length;
+  $("habituales").innerHTML = repetibles.map((t, i) => `<button type="button" class="habitual" data-repetir="${i}">` +
+    `${insignia(t.lineaCodigo, t.color, t.colorTexto)}<span><span>${escapeHtml(t.origen)}</span><span>→ ${escapeHtml(t.destino)}</span></span></button>`).join("");
+}
+
+// Rellena transporte, línea, sentido y paradas como en un trayecto anterior.
+async function repetir(t) {
+  const poner = (sel, valor) => { sel.value = valor; sel.dispatchEvent(new Event("change")); };
+  poner(el.tipo, t.tipo);
+  el.ciudad.value = t.ciudad;
+  await elegirOperador();
+  if (!datos || el.tipo.value !== t.tipo || el.ciudad.value !== t.ciudad || el.linea.value) return;    // se cambió algo mientras cargaba
+  const sitio = localizarTrayecto(datos, t);
+  if (!sitio) return mostrarError("Ese trayecto ya no aparece en los datos actuales de la línea. Elígelo a mano.");
+  CAMPOS.forEach((id) => poner(el[id], sitio[id]));
+}
+
+$("habituales").addEventListener("click", (ev) => {
+  const boton = ev.target.closest("[data-repetir]");
+  if (boton) repetir(repetibles[boton.dataset.repetir]);
+});
+
+/* ---------- Cronómetro ---------- */
+
+const CRONO_KEY = "trayectos.crono.v1";    // se guarda para que siga aunque iOS cierre la app
+const PASOS = ["espero", "subo", "bajo"];
+const crono = { info: $("cronoInfo"), va: $("cronoVa"), deshacer: $("cronoDeshacer") };
+const cronoLeer = () => { try { return JSON.parse(localStorage.getItem(CRONO_KEY)) || {}; } catch { return {}; } };
+
+function cronoGuardar(marcas) {
+  localStorage.setItem(CRONO_KEY, JSON.stringify(marcas));
+  pintarCrono();
+}
+
+function rellenarMinutos() {
+  const { espera, trayecto } = minutosCronometro(cronoLeer());
+  if (espera !== null) el.espera.value = espera;
+  if (trayecto !== null) el.trayecto.value = trayecto;
+}
+
+function pintarCrono() {
+  const m = cronoLeer();
+  const ultimo = PASOS.reduce((u, p, i) => (m[p] ? i : u), -1);
+  PASOS.forEach((paso, i) => {
+    const boton = document.querySelector(`[data-paso="${paso}"]`);
+    // Se marcan en orden. La espera se puede saltar: si se sube directamente, se escribe a mano.
+    boton.disabled = i <= ultimo || (paso === "bajo" && !m.subo);
+    boton.classList.toggle("siguiente", i === ultimo + 1);
+    boton.querySelector("b").textContent = m[paso]
+      ? new Date(m[paso]).toLocaleTimeString("es-ES", { hour: "2-digit", minute: "2-digit" }) : "–";
+  });
+  const van = (desde) => {
+    const s = Math.max(0, Math.floor((Date.now() - desde) / 1000));
+    const h = Math.floor(s / 3600), dos = (n) => String(n).padStart(2, "0");
+    return (h ? h + ":" + dos(Math.floor(s / 60) % 60) : Math.floor(s / 60)) + ":" + dos(s % 60);
+  };
+  crono.info.textContent = m.bajo ? "Minutos rellenados" : m.subo ? "En trayecto" : m.espero ? "Esperando" : "Marca cada momento";
+  crono.va.textContent = m.bajo ? "" : m.subo ? van(m.subo) : m.espero ? van(m.espero) : "";
+  crono.deshacer.hidden = ultimo < 0;
+}
+
+document.querySelectorAll("[data-paso]").forEach((boton) => boton.addEventListener("click", () => {
+  cronoGuardar({ ...cronoLeer(), [boton.dataset.paso]: Date.now() });
+  rellenarMinutos();
+}));
+
+// Quita la última marca y los minutos que salían de ella.
+crono.deshacer.addEventListener("click", () => {
+  const m = cronoLeer();
+  const ultimo = PASOS.filter((p) => m[p]).pop();
+  if (ultimo === "bajo") el.trayecto.value = "";
+  if (ultimo === "subo" && m.espero) el.espera.value = "";
+  delete m[ultimo];
+  cronoGuardar(m);
+});
+
+setInterval(() => { const m = cronoLeer(); if (!document.hidden && (m.espero || m.subo) && !m.bajo) pintarCrono(); }, 1000);
+
 /* ---------- Cálculo de km ---------- */
 
-// Un sentido es circular si termina donde empieza: misma parada, o paradas a menos de
-// 200 m (algunos GTFS usan ids distintos para el andén de salida y el de llegada).
-// Se mira por sentido y no por línea: en una línea marcada «circular» puede haber
-// sentidos o ramales que no cierran el bucle.
-function esCircular(rutaId, dir) {
-  const lista = datos.routes[rutaId].dirs[dir].stops;
-  if (lista.length < 2) return false;
-  const a = lista[0][0], z = lista[lista.length - 1][0];
-  if (a === z) return true;
-  const pa = datos.stops[a], pz = datos.stops[z];
-  if (!pa || !pz || pa[1] == null || pz[1] == null) return false;
-  const rad = Math.PI / 180;
-  const dLat = (pz[1] - pa[1]) * rad;
-  const dLon = (pz[2] - pa[2]) * rad * Math.cos(((pa[1] + pz[1]) / 2) * rad);
-  return Math.hypot(dLat, dLon) * 6371000 < 200;
-}
-
-// Metros a lo largo del trazado entre origen y destino dentro del sentido elegido.
-// El destino debe ir DESPUÉS del origen en ese sentido (salvo en sentidos circulares).
-function calcularKm(rutaId, dir, origen, destino) {
-  const lista = datos.routes[rutaId].dirs[dir].stops;
-  const circular = esCircular(rutaId, dir);
-  const i = lista.findIndex(([s]) => s === origen);
-  const j = origen === destino && circular
-    ? lista.map(([s]) => s).lastIndexOf(destino)
-    : lista.findIndex(([s]) => s === destino);
-  if (i < 0 || j < 0) return null;
-  const total = lista[lista.length - 1][1] - lista[0][1];
-  if (origen === destino && circular && j === i) return total / 1000;
-  if (j < i && circular) return (total - lista[i][1] + lista[j][1]) / 1000;
-  if (j <= i) return null;
-  return (lista[j][1] - lista[i][1]) / 1000;
-}
+// Paradas del sentido elegido: [[id_parada, metros], ...]
+const listaActual = () => datos.routes[el.linea.value].dirs[el.sentido.value].stops;
+const nombreParada = (sel) => datos.stops[listaActual()[sel.value][0]][0];
 
 function actualizarKm() {
   kmActual = null;
@@ -251,13 +507,11 @@ function actualizarKm() {
   mostrarError("");
   if (!datos || !el.linea.value || el.sentido.value === "" || !el.origen.value || !el.destino.value) return;
 
-  if (el.origen.value === el.destino.value && !esCircular(el.linea.value, el.sentido.value)) {
-    mostrarError("El origen y el destino son la misma parada.");
-    return;
-  }
-  const km = calcularKm(el.linea.value, el.sentido.value, el.origen.value, el.destino.value);
+  const km = calcularKm(datos, listaActual(), Number(el.origen.value), Number(el.destino.value));
   if (km === null) {
-    mostrarError("En este sentido el destino queda antes que el origen. Cambia el sentido o intercambia las paradas.");
+    mostrarError(el.origen.value === el.destino.value
+      ? "El origen y el destino son la misma parada."
+      : "En este sentido el destino queda antes que el origen. Cambia el sentido o intercambia las paradas.");
     return;
   }
   kmActual = km;
@@ -267,10 +521,9 @@ function actualizarKm() {
     ? "Aproximado: suma de distancias entre paradas"
     : "Siguiendo el trazado de la línea";
   const ruta = datos.routes[el.linea.value];
-  el.kmRuta.style.setProperty("--linea", "#" + (ruta.color || "007AFF"));
-  el.kmRuta.innerHTML =
-    `<span class="badge" style="background:#${escapeHtml(ruta.color || "007AFF")};color:#${escapeHtml(ruta.textColor || "FFFFFF")}">${escapeHtml(ruta.code)}</span>` +
-    `<ol><li>${escapeHtml(datos.stops[el.origen.value][0])}</li><li>${escapeHtml(datos.stops[el.destino.value][0])}</li></ol>`;
+  el.kmRuta.style.setProperty("--linea", coloresInsignia(ruta.color).fondo);
+  el.kmRuta.innerHTML = insignia(ruta.code, ruta.color, ruta.textColor) +
+    `<ol><li>${escapeHtml(nombreParada(el.origen))}</li><li>${escapeHtml(nombreParada(el.destino))}</li></ol>`;
   el.resultado.hidden = false;
   mostrarKmBoton(km, aprox);
 }
@@ -287,6 +540,7 @@ el.form.addEventListener("submit", (ev) => {
   ev.preventDefault();
   mostrarError("");
   if (!el.tipo.value) return mostrarError("Selecciona el tipo de transporte.");
+  if (cargando) return mostrarError("Las líneas aún se están cargando. Espera un momento y vuelve a guardar.");
 
   const cfg = (CIUDADES[el.tipo.value] || []).find((c) => c.nombre === el.ciudad.value);
   let km = kmActual;
@@ -303,6 +557,7 @@ el.form.addEventListener("submit", (ev) => {
   if (esOtra && !el.lineaOtra.value.trim()) return mostrarError("Indica qué línea es.");
 
   const ruta = datos && el.linea.value && !esOtra ? datos.routes[el.linea.value] : null;
+  const colores = ruta && coloresInsignia(ruta.color, ruta.textColor);
   const registro = {
     id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6),
     sync: false,
@@ -311,10 +566,10 @@ el.form.addEventListener("submit", (ev) => {
     ciudad: cfg && cfg.otro ? el.ciudad.value + ": " + el.otroTexto.value.trim() : el.ciudad.value,
     lineaCodigo: ruta ? ruta.code : (esOtra ? el.lineaOtra.value.trim() : ""),
     lineaNombre: ruta ? ruta.name : "",
-    color: ruta ? "#" + ruta.color : "",
-    colorTexto: ruta ? "#" + (ruta.textColor || "FFFFFF") : "",
-    origen: ruta && el.origen.value ? datos.stops[el.origen.value][0] : "",
-    destino: ruta && el.destino.value ? datos.stops[el.destino.value][0] : "",
+    color: ruta ? colores.fondo : "",
+    colorTexto: ruta ? colores.texto : "",
+    origen: ruta ? nombreParada(el.origen) : "",
+    destino: ruta ? nombreParada(el.destino) : "",
     km: km === null ? null : Math.round(km * 10) / 10,
     aprox: !!(ruta && (datos.aprox || datos.routes[el.linea.value].dirs[el.sentido.value].aprox)),
     espera: parseInt(el.espera.value, 10) || 0,
@@ -328,9 +583,12 @@ el.form.addEventListener("submit", (ev) => {
   // Limpia lo específico del trayecto; conserva la fecha.
   el.tipo.value = ""; actualizarTipoVisual(); resetDesde(1);
   el.espera.value = ""; el.trayecto.value = "";
+  // Terminado, vuelve a cero. Si sigue en marcha es de otro trayecto: se deja correr.
+  if (cronoLeer().bajo) cronoGuardar({}); else rellenarMinutos();
   render();
   sincronizar();
-  window.scrollTo({ top: document.body.scrollHeight, behavior: "smooth" });
+  avisar("Guardado" + (registro.lineaCodigo ? " · línea " + registro.lineaCodigo : "") + (registro.km === null ? "" : " · " + textoKm(registro.km) + " km"));
+  window.scrollTo({ top: 0, behavior: "smooth" });
 });
 
 /* ---------- Sincronización con Google Sheets ---------- */
@@ -483,33 +741,101 @@ document.addEventListener("visibilitychange", () => { if (!document.hidden) sinc
 
 /* ---------- Historial y resumen ---------- */
 
+const ICONOS_TIPO = {
+  "Autobús": "icons/transport/bus.svg", "Tranvía": "icons/transport/tram.svg",
+  "Metro": "icons/transport/metro.svg", "Tren": "icons/transport/train.svg",
+};
+const SVG_OTRO = '<svg viewBox="0 0 30 30"><circle cx="7" cy="15" r="2.6"/><circle cx="15" cy="15" r="2.6"/><circle cx="23" cy="15" r="2.6"/></svg>';
+
+const iconoTipo = (tipo) => (ICONOS_TIPO[tipo]
+  ? `<img class="trip-icon" src="${ICONOS_TIPO[tipo]}" alt="" aria-hidden="true">`
+  : `<span class="trip-icon trip-icon-otro" aria-hidden="true">${SVG_OTRO}</span>`);
+
+let anioElegido = null;      // «2026», "" (todo) o null: el año actual, o el último con trayectos
+let periodoElegido = null;   // barra seleccionada del gráfico
+const RECIENTES = 10;
+let verTodos = false;
+
+const plural = (n) => n + (n === 1 ? " trayecto" : " trayectos");
+
+function pintarResumen(lista) {
+  const anios = [...new Set(lista.map((t) => t.fecha.slice(0, 4)))].sort().reverse();
+  const actual = hoyLocal().slice(0, 4);
+  if (anioElegido && !anios.includes(anioElegido)) anioElegido = null;
+  const anio = anioElegido !== null ? anioElegido : anios.includes(actual) ? actual : anios[0] || "";
+  $("anios").hidden = !anios.length;
+  $("anios").innerHTML = [...anios, ""].map((a) =>
+    `<button type="button" data-anio="${a}" aria-pressed="${a === anio}">${a || "Todo"}</button>`).join("");
+
+  const r = resumen(lista, anio);
+  $("sViajes").textContent = r.viajes.toLocaleString("es-ES");
+  $("sKm").textContent = textoKm(r.km);
+  $("sTrayecto").textContent = duracion(r.trayecto);
+  $("sEspera").textContent = duracion(r.espera);
+  $("resumenDetalle").hidden = !r.viajes;
+  if (!r.viajes) return;
+
+  // De partida, el mes (o año) en curso; si no tiene trayectos, el último que los tenga.
+  const conViajes = r.periodos.filter((p) => p.viajes);
+  const elegido = r.periodos.find((p) => p.clave === periodoElegido)
+    || conViajes.find((p) => hoyLocal().startsWith(p.clave)) || conViajes[conViajes.length - 1];
+  const mes = (clave, forma) => new Date(clave + "-01T00:00:00").toLocaleDateString("es-ES", { month: forma });
+  const nombre = (clave) => (anio ? mes(clave, "long") : clave);
+  const tope = Math.max(...r.periodos.map((p) => p.viajes));
+  $("graficoTitulo").textContent = anio ? "Trayectos por mes" : "Trayectos por año";
+  $("grafico").innerHTML = r.periodos.map((p) =>
+    `<button type="button" data-periodo="${p.clave}" aria-pressed="${p === elegido}" aria-label="${nombre(p.clave)}: ${plural(p.viajes)}">` +
+    `<span>${p.viajes && (p === elegido || p.viajes === tope) ? p.viajes : ""}${p.viajes ? `<i style="height:${Math.max(3, (p.viajes / tope) * 95)}px"></i>` : ""}</span>` +
+    `${anio ? mes(p.clave, "narrow") : p.clave}</button>`).join("");
+  const titulo = nombre(elegido.clave);
+  $("graficoDetalle").textContent = `${titulo[0].toUpperCase() + titulo.slice(1)}: ${plural(elegido.viajes)}` +
+    (elegido.viajes ? ` · ${textoKm(elegido.km)} km · ${duracion(elegido.trayecto)} en trayecto · ${duracion(elegido.espera)} esperando` : "");
+
+  $("porTipo").innerHTML = r.tipos.map((t) => `<div class="reparto">${iconoTipo(t.tipo)}
+    <p><span>${escapeHtml(t.tipo)}</span><small>${textoKm(t.km)} km · ${duracion(t.trayecto)}</small><span class="barra" style="width:${(t.viajes / r.tipos[0].viajes) * 100}%"></span></p>
+    <b>${t.viajes}</b></div>`).join("");
+  $("porLineaCaja").hidden = !r.lineas.length;
+  $("porLinea").innerHTML = r.lineas.slice(0, 5).map((l) => `<div class="reparto">${insignia(l.codigo, l.color, l.colorTexto)}
+    <p><span>${escapeHtml(l.nombre || l.operador)}</span><small>${textoKm(l.km)} km · espera media ${String(l.esperaMedia).replace(".", ",")} min</small></p>
+    <b>${l.viajes}</b></div>`).join("");
+}
+
+$("anios").addEventListener("click", (ev) => {
+  const boton = ev.target.closest("[data-anio]");
+  if (!boton) return;
+  anioElegido = boton.dataset.anio;
+  periodoElegido = null;
+  pintarResumen(leer());
+  $("anios").querySelector('[aria-pressed="true"]').focus({ preventScroll: true });
+});
+$("grafico").addEventListener("click", (ev) => {
+  const boton = ev.target.closest("[data-periodo]");
+  if (!boton) return;
+  periodoElegido = boton.dataset.periodo;
+  pintarResumen(leer());
+  $("grafico").querySelector('[aria-pressed="true"]').focus({ preventScroll: true });
+});
+
 function render() {
   const lista = leer().sort((a, b) => b.fecha.localeCompare(a.fecha) || String(b.id).localeCompare(String(a.id)));
   pintarEstado(lista);
 
-  const km = lista.reduce((s, t) => s + (t.km || 0), 0);
-  const espera = lista.reduce((s, t) => s + t.espera, 0);
-  $("sViajes").textContent = lista.length;
-  $("sKm").textContent = km.toFixed(1).replace(".", ",");
-  $("sEspera").textContent = espera;
+  pintarResumen(lista);
+  pintarHabituales();
 
   if (!lista.length) {
     el.historial.innerHTML = '<div class="hint">Aún no hay trayectos guardados.</div>';
     return;
   }
-  el.historial.innerHTML = lista.map((t) => {
+  el.historial.innerHTML = (verTodos ? lista : lista.slice(0, RECIENTES)).map((t) => {
     const fecha = new Date(t.fecha + "T00:00:00").toLocaleDateString("es-ES", { day: "numeric", month: "short", year: "numeric" });
-    const badge = t.lineaCodigo
-      ? `<span class="badge" style="background:${escapeHtml(t.color || "#0b5fff")};color:${escapeHtml(t.colorTexto || "#fff")}">${escapeHtml(t.lineaCodigo)}</span>` : "";
+    const badge = t.lineaCodigo ? insignia(t.lineaCodigo, t.color, t.colorTexto) : "";
     const ruta = t.origen ? `${escapeHtml(t.origen)} → ${escapeHtml(t.destino)}` : escapeHtml(t.tipo);
     const kmTxt = t.km === null ? "km sin indicar" : (t.aprox ? "≈ " : "") + t.km.toFixed(1).replace(".", ",") + " km";
     const marca = t.sync === true ? ' · <span class="ok">✓ en Sheets</span>'
                 : t.sync === false ? ' · <span class="warn">pendiente</span>' : "";
-    const icono = ICONOS_TIPO[t.tipo]
-      ? `<img class="trip-icon" src="${ICONOS_TIPO[t.tipo]}" alt="" aria-hidden="true">`
-      : `<span class="trip-icon trip-icon-otro" aria-hidden="true">${SVG_OTRO}</span>`;
     return `<div class="trip">
-      ${icono}
+      ${iconoTipo(t.tipo)}
       <div class="trip-body">
         <div class="trip-head"><span class="trip-title">${badge}${escapeHtml(t.ciudad)}</span><span class="trip-date">${fecha}</span></div>
         <div class="trip-sub">${ruta}</div>
@@ -519,16 +845,13 @@ function render() {
         </div>
       </div>
     </div>`;
-  }).join("");
+  }).join("") + (lista.length > RECIENTES && !verTodos
+    ? `<button class="row-button" id="verTodos" type="button">Ver los ${lista.length} trayectos</button>` : "");
 }
 
-const ICONOS_TIPO = {
-  "Autobús": "icons/transport/bus.svg", "Tranvía": "icons/transport/tram.svg",
-  "Metro": "icons/transport/metro.svg", "Tren": "icons/transport/train.svg",
-};
-const SVG_OTRO = '<svg viewBox="0 0 30 30"><circle cx="7" cy="15" r="2.6"/><circle cx="15" cy="15" r="2.6"/><circle cx="23" cy="15" r="2.6"/></svg>';
 
 el.historial.addEventListener("click", (ev) => {
+  if (ev.target.closest("#verTodos")) { verTodos = true; return render(); }
   const boton = ev.target.closest("[data-del]");
   const id = boton && boton.dataset.del;
   if (!id) return;
@@ -547,13 +870,7 @@ $("borrarTodo").addEventListener("click", () => {
 $("exportar").addEventListener("click", () => {
   const lista = leer();
   if (!lista.length) return alert("No hay trayectos que exportar.");
-  const cab = ["fecha", "tipo", "ciudad", "linea", "origen", "destino", "km", "espera_min", "trayecto_min"];
-  // Formato de Excel en espa\u00f1ol: separador \u00ab;\u00bb y coma decimal, para que abra en columnas.
-  const q = (v) => '"' + String(v ?? "").replace(/"/g, '""') + '"';
-  const kmCsv = (km) => (km === null || km === undefined ? "" : String(km).replace(".", ","));
-  const filas = lista.map((t) =>
-    [t.fecha, t.tipo, t.ciudad, t.lineaCodigo, t.origen, t.destino, kmCsv(t.km), t.espera, t.trayecto].map(q).join(";"));
-  const blob = new Blob(["\ufeff" + [cab.join(";"), ...filas].join("\r\n")], { type: "text/csv;charset=utf-8" });
+  const blob = new Blob(["\ufeff" + aCsv(lista)], { type: "text/csv;charset=utf-8" });
   const a = document.createElement("a");
   a.href = URL.createObjectURL(blob);
   a.download = "trayectos.csv";
@@ -585,9 +902,14 @@ function actualizarFecha() {
   if (hoy !== fechaPorDefecto && el.fecha.value === fechaPorDefecto) el.fecha.value = hoy;
   fechaPorDefecto = hoy;
 }
-document.addEventListener("visibilitychange", () => { if (!document.hidden) actualizarFecha(); });
+document.addEventListener("visibilitychange", () => { if (!document.hidden) { actualizarFecha(); pintarCrono(); } });
 window.addEventListener("pageshow", actualizarFecha);
 migrar();
+pintarCrono();
+rellenarMinutos();
+Object.keys(ZONAS).forEach((z) => zonaUi.sel.append(new Option(z, z)));
+aplicarZona(ZONAS[zonaLeer().zona] ? zonaLeer().zona : "");
+if (!zonaLeer().denegada) ubicar(false);      // con el permiso denegado no se insiste: queda el botón
 { const c = cfgLeer(); ui.url.value = c.url || ""; ui.token.value = c.token || ""; }
 render();
 sincronizar();

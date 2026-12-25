@@ -12,7 +12,7 @@ import os
 import re
 import sys
 from collections import defaultdict
-from gtfs_lib import Fuente, paradas_con_offset
+from gtfs_lib import Fuente, paradas_con_offset, prioridad, un_recorrido
 
 if len(sys.argv) != 4:
     sys.exit(__doc__)
@@ -27,13 +27,13 @@ if not routes or not trips:
 sequences = defaultdict(list)
 for trip_id, number, stop_id in source.stop_times_de(set(trips)):
     sequences[trip_id].append((number, stop_id))
-sequences = {tid: [sid for _, sid in sorted(rows)] for tid, rows in sequences.items()}
+sequences = {tid: un_recorrido([sid for _, sid in sorted(rows)]) for tid, rows in sequences.items()}
 # Keep the fullest trip for each route/direction/shape so that shape variants survive.
 groups = defaultdict(list)
 for tid, trip in trips.items():
     if tid in sequences:
         groups[(trip["route_id"], trip.get("direction_id") or "0", trip.get("shape_id") or "")].append(tid)
-best = {key: max(ids, key=lambda tid: len(sequences[tid])) for key, ids in groups.items()}
+best = {key: max(ids, key=lambda tid: prioridad(sequences[tid])) for key, ids in groups.items()}
 print(f"Patterns: {len(best)}")
 
 stops_all = {s["stop_id"]: s for s in source.filas("stops.txt")}
