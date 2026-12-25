@@ -4,33 +4,34 @@
 
 // Opciones de ciudad/operador por tipo de transporte.
 // "data" apunta al JSON generado con scripts/build_gtfs.py, build_renfe.py o build_metro_gtfs.py.
+// "zona" es la ciudad de ZONAS (logica.js) en la que se ofrece.
 // Sin "data" => de momento el trayecto se registra sin línea/paradas y con km manuales.
 const CIUDADES = {
   "Autobús": [
-    { nombre: "Autobús de Cádiz", data: "data/urbano-cadiz.json" },   // urbano de Cádiz capital (líneas 1, 2, 3, 5 y 7; km aprox.)
-    { nombre: "Consorcio Bahía de Cádiz", data: "data/bahia-cadiz.json" },
-    { nombre: "TUSSAM Sevilla", data: "data/tussam-sevilla.json" },
-    { nombre: "Interurbanos de Madrid", data: "data/interurbanos-madrid.json" },
-    { nombre: "Autobuses urbanos de Madrid", data: "data/urbano-madrid.json" },
-    { nombre: "EMT Madrid", data: "data/emt-madrid.json" },
-    { nombre: "TMB Barcelona", data: "data/tmb-barcelona-bus.json" },
+    { nombre: "Autobús de Cádiz", zona: "Cádiz", data: "data/urbano-cadiz.json" },   // urbano de Cádiz capital (líneas 1, 2, 3, 5 y 7; km aprox.)
+    { nombre: "Consorcio Bahía de Cádiz", zona: "Cádiz", data: "data/bahia-cadiz.json" },
+    { nombre: "TUSSAM Sevilla", zona: "Sevilla", data: "data/tussam-sevilla.json" },
+    { nombre: "Interurbanos de Madrid", zona: "Madrid", data: "data/interurbanos-madrid.json" },
+    { nombre: "Autobuses urbanos de Madrid", zona: "Madrid", data: "data/urbano-madrid.json" },
+    { nombre: "EMT Madrid", zona: "Madrid", data: "data/emt-madrid.json" },
+    { nombre: "TMB Barcelona", zona: "Barcelona", data: "data/tmb-barcelona-bus.json" },
     { nombre: "Otro", otro: true },
   ],
   "Tranvía": [
-    { nombre: "Trambahía", data: "data/trambahia.json" },
-    { nombre: "Metrocentro Sevilla (T1)", data: "data/metrocentro-sevilla.json" },
-    { nombre: "Metro Ligero de Madrid", data: "data/metro-ligero-madrid.json" },
-    { nombre: "Metropolitano de Granada", data: "data/metro-granada.json" },
+    { nombre: "Trambahía", zona: "Cádiz", data: "data/trambahia.json" },
+    { nombre: "Metrocentro Sevilla (T1)", zona: "Sevilla", data: "data/metrocentro-sevilla.json" },
+    { nombre: "Metro Ligero de Madrid", zona: "Madrid", data: "data/metro-ligero-madrid.json" },
+    { nombre: "Metropolitano de Granada", zona: "Granada", data: "data/metro-granada.json" },
     { nombre: "Otro", otro: true },
   ],
   "Metro": [
-    { nombre: "Metro de Madrid", data: "data/madrid-metro.json" },   // líneas 1–12 y R
-    { nombre: "TMB Barcelona", data: "data/tmb-barcelona-metro.json" },
+    { nombre: "Metro de Madrid", zona: "Madrid", data: "data/madrid-metro.json" },   // líneas 1–12 y R
+    { nombre: "TMB Barcelona", zona: "Barcelona", data: "data/tmb-barcelona-metro.json" },
   ],
   "Tren": [
-    { nombre: "Cercanías de Cádiz", data: "data/cercanias-cadiz.json" },
-    { nombre: "Cercanías de Madrid", data: "data/cercanias-madrid.json" },
-    { nombre: "Rodalies de Catalunya", data: "data/rodalies-catalunya.json" },
+    { nombre: "Cercanías de Cádiz", zona: "Cádiz", data: "data/cercanias-cadiz.json" },
+    { nombre: "Cercanías de Madrid", zona: "Madrid", data: "data/cercanias-madrid.json" },
+    { nombre: "Rodalies de Catalunya", zona: "Barcelona", data: "data/rodalies-catalunya.json" },
     { nombre: "Otro", otro: true },
   ],
   "Otro": [
@@ -143,8 +144,12 @@ el.tipoOpciones.addEventListener("click", (ev) => {
 el.tipo.addEventListener("change", () => {
   actualizarTipoVisual();
   resetDesde(1);
-  const opciones = CIUDADES[el.tipo.value] || [];
+  const opciones = operadoresDe(el.tipo.value);
   fillSelect(el.ciudad, opciones.map((c) => [c.nombre, c.nombre]), "Selecciona…");
+  // Si en la ciudad elegida solo hay un operador de ese tipo, queda ya puesto.
+  const propios = opciones.filter((c) => !c.otro);
+  const unico = propios.length === 1 ? propios[0] : opciones.length === 1 ? opciones[0] : null;
+  if (unico) { el.ciudad.value = unico.nombre; el.ciudad.dispatchEvent(new Event("change")); }
 });
 
 let cargaActual = 0;        // cada cambio de operador invalida las cargas anteriores aún en curso
@@ -213,6 +218,129 @@ el.sentido.addEventListener("change", () => {
   fillSelect(el.origen, paradas, "Parada de origen…");
   fillSelect(el.destino, paradas, "Parada de destino…");
 });
+
+/* ---------- Ciudad: por ubicación o a mano ---------- */
+
+const ZONA_KEY = "trayectos.zona.v1";      // última ciudad usada y si se negó el permiso de ubicación
+const zonaUi = { sel: $("zona"), boton: $("ubicar"), msg: $("zonaMsg") };
+const zonaLeer = () => { try { return JSON.parse(localStorage.getItem(ZONA_KEY)) || {}; } catch { return {}; } };
+const zonaGuardar = (cambios) => localStorage.setItem(ZONA_KEY, JSON.stringify({ ...zonaLeer(), ...cambios }));
+let zonaAMano = false;       // elegida en el desplegable: la ubicación automática ya no la cambia
+
+// Operadores de un tipo en la ciudad elegida; «Otro» está siempre. Sin ciudad, todos.
+function operadoresDe(tipo) {
+  const zona = zonaUi.sel.value;
+  return (CIUDADES[tipo] || []).filter((c) => !zona || c.otro || c.zona === zona);
+}
+
+// Muestra solo los transportes de la ciudad. Lo ya rellenado se conserva si sigue siendo válido.
+function aplicarZona(zona) {
+  zonaUi.sel.value = zona;
+  zonaGuardar({ zona });
+  el.tipoOpciones.querySelectorAll("[data-tipo]").forEach((b) => {
+    b.hidden = b.dataset.tipo !== "Otro" && !operadoresDe(b.dataset.tipo).some((c) => !c.otro);
+  });
+  if (!el.tipo.value) return;
+  const opciones = operadoresDe(el.tipo.value);
+  if (el.ciudad.value && opciones.some((c) => c.nombre === el.ciudad.value)) {
+    const elegido = el.ciudad.value;
+    fillSelect(el.ciudad, opciones.map((c) => [c.nombre, c.nombre]), "Selecciona…");
+    el.ciudad.value = elegido;
+    return;
+  }
+  if (el.tipoOpciones.querySelector(`[data-tipo="${el.tipo.value}"]`).hidden) el.tipo.value = "";
+  el.tipo.dispatchEvent(new Event("change"));
+}
+
+function ubicar(pedidaPorUsuario) {
+  const decir = (txt) => { zonaUi.msg.textContent = txt; zonaUi.msg.hidden = !txt; };
+  if (!navigator.geolocation) {
+    if (pedidaPorUsuario) decir("Este dispositivo no permite usar la ubicación. Elige la ciudad en la lista.");
+    return;
+  }
+  decir("Buscando tu ciudad…");
+  zonaUi.boton.disabled = true;
+  navigator.geolocation.getCurrentPosition(({ coords }) => {
+    zonaUi.boton.disabled = false;
+    zonaGuardar({ denegada: false });
+    // Si mientras tanto se eligió ciudad a mano o se empezó el formulario, no se toca nada.
+    if (!pedidaPorUsuario && (zonaAMano || el.tipo.value)) return decir("");
+    const zona = zonaCercana(coords.latitude, coords.longitude);
+    if (pedidaPorUsuario) zonaAMano = false;
+    aplicarZona(zona);
+    decir(zona ? "" : "No hay operadores con datos cerca de ti: se muestran todos.");
+  }, (e) => {
+    zonaUi.boton.disabled = false;
+    if (e.code === 1) zonaGuardar({ denegada: true });
+    if (!pedidaPorUsuario && zonaAMano) return decir("");
+    decir(e.code === 1
+      ? "Sin permiso de ubicación. Elige la ciudad en la lista."
+      : "No se ha podido obtener la ubicación. Elige la ciudad en la lista.");
+  }, { timeout: 10000, maximumAge: 300000 });         // basta una posición aproximada y reciente
+}
+
+zonaUi.sel.addEventListener("change", () => {
+  zonaAMano = true;
+  zonaUi.msg.hidden = true;
+  aplicarZona(zonaUi.sel.value);
+});
+zonaUi.boton.addEventListener("click", () => ubicar(true));
+
+/* ---------- Cronómetro ---------- */
+
+const CRONO_KEY = "trayectos.crono.v1";    // se guarda para que siga aunque iOS cierre la app
+const PASOS = ["espero", "subo", "bajo"];
+const crono = { info: $("cronoInfo"), deshacer: $("cronoDeshacer") };
+const cronoLeer = () => { try { return JSON.parse(localStorage.getItem(CRONO_KEY)) || {}; } catch { return {}; } };
+
+function cronoGuardar(marcas) {
+  localStorage.setItem(CRONO_KEY, JSON.stringify(marcas));
+  pintarCrono();
+}
+
+function rellenarMinutos() {
+  const { espera, trayecto } = minutosCronometro(cronoLeer());
+  if (espera !== null) el.espera.value = espera;
+  if (trayecto !== null) el.trayecto.value = trayecto;
+}
+
+function pintarCrono() {
+  const m = cronoLeer();
+  const ultimo = PASOS.reduce((u, p, i) => (m[p] ? i : u), -1);
+  PASOS.forEach((paso, i) => {
+    const boton = document.querySelector(`[data-paso="${paso}"]`);
+    // Se marcan en orden. La espera se puede saltar: si se sube directamente, se escribe a mano.
+    boton.disabled = i <= ultimo || (paso === "bajo" && !m.subo);
+    boton.classList.toggle("siguiente", i === ultimo + 1);
+    boton.querySelector("b").textContent = m[paso]
+      ? new Date(m[paso]).toLocaleTimeString("es-ES", { hour: "2-digit", minute: "2-digit" }) : "–";
+  });
+  const van = (desde) => {
+    const s = Math.max(0, Math.floor((Date.now() - desde) / 1000));
+    const h = Math.floor(s / 3600), dos = (n) => String(n).padStart(2, "0");
+    return (h ? h + ":" + dos(Math.floor(s / 60) % 60) : Math.floor(s / 60)) + ":" + dos(s % 60);
+  };
+  crono.info.textContent = m.bajo ? "Minutos rellenados" : m.subo ? "En trayecto · " + van(m.subo)
+    : m.espero ? "Esperando · " + van(m.espero) : "Marca cada momento y se rellenan los minutos.";
+  crono.deshacer.hidden = ultimo < 0;
+}
+
+document.querySelectorAll("[data-paso]").forEach((boton) => boton.addEventListener("click", () => {
+  cronoGuardar({ ...cronoLeer(), [boton.dataset.paso]: Date.now() });
+  rellenarMinutos();
+}));
+
+// Quita la última marca y los minutos que salían de ella.
+crono.deshacer.addEventListener("click", () => {
+  const m = cronoLeer();
+  const ultimo = PASOS.filter((p) => m[p]).pop();
+  if (ultimo === "bajo") el.trayecto.value = "";
+  if (ultimo === "subo" && m.espero) el.espera.value = "";
+  delete m[ultimo];
+  cronoGuardar(m);
+});
+
+setInterval(() => { const m = cronoLeer(); if (!document.hidden && (m.espero || m.subo) && !m.bajo) pintarCrono(); }, 1000);
 
 /* ---------- Cálculo de km ---------- */
 
@@ -303,6 +431,8 @@ el.form.addEventListener("submit", (ev) => {
   // Limpia lo específico del trayecto; conserva la fecha.
   el.tipo.value = ""; actualizarTipoVisual(); resetDesde(1);
   el.espera.value = ""; el.trayecto.value = "";
+  // Terminado, vuelve a cero. Si sigue en marcha es de otro trayecto: se deja correr.
+  if (cronoLeer().bajo) cronoGuardar({}); else rellenarMinutos();
   render();
   sincronizar();
   window.scrollTo({ top: document.body.scrollHeight, behavior: "smooth" });
@@ -553,9 +683,14 @@ function actualizarFecha() {
   if (hoy !== fechaPorDefecto && el.fecha.value === fechaPorDefecto) el.fecha.value = hoy;
   fechaPorDefecto = hoy;
 }
-document.addEventListener("visibilitychange", () => { if (!document.hidden) actualizarFecha(); });
+document.addEventListener("visibilitychange", () => { if (!document.hidden) { actualizarFecha(); pintarCrono(); } });
 window.addEventListener("pageshow", actualizarFecha);
 migrar();
+pintarCrono();
+rellenarMinutos();
+Object.keys(ZONAS).forEach((z) => zonaUi.sel.append(new Option(z, z)));
+aplicarZona(ZONAS[zonaLeer().zona] ? zonaLeer().zona : "");
+if (!zonaLeer().denegada) ubicar(false);      // con el permiso denegado no se insiste: queda el botón
 { const c = cfgLeer(); ui.url.value = c.url || ""; ui.token.value = c.token || ""; }
 render();
 sincronizar();

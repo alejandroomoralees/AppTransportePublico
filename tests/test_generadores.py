@@ -34,9 +34,15 @@ class UnRecorrido(unittest.TestCase):
     def test_varias_vueltas_a_una_circular_que_repite_paradas(self):
         self.assertEqual(un_recorrido(list("ABCBD" * 2 + "A")), list("ABCBDA"))
 
+    def test_un_viaje_parcial_seguido_de_vueltas_se_queda_en_una_vuelta(self):
+        self.assertEqual(un_recorrido(list("ABC" + "ABCDE" * 3 + "A")), list("ABCDEA"))
+
+    def test_si_las_vueltas_no_son_iguales_vale_la_primera(self):
+        self.assertEqual(un_recorrido(list("ABCDEF" + "ABCEF" + "ABCDEF" + "ABDEF")), list("ABCDEFA"))
+
 
 class Generadores(unittest.TestCase):
-    def generar(self, script, viajes, trazados, *args):
+    def generar(self, script, viajes, trazados, *args, previo=None, rutas_sin_viajes=(), todo=False):
         """viajes: [(trip_id, direction_id, shape_id, paradas)]. Devuelve los sentidos de la línea 1."""
         with tempfile.TemporaryDirectory() as d:
             def escribir(nombre, cab, filas):
@@ -44,7 +50,7 @@ class Generadores(unittest.TestCase):
                     csv.writer(f).writerows([cab, *filas])
             tipo = args[0] if args else "3"
             escribir("routes.txt", ["route_id", "agency_id", "route_short_name", "route_long_name", "route_type", "route_color", "route_text_color"],
-                     [["R1", "X", "1", "Alfa - Foxtrot", tipo, "112233", "FFFFFF"]])
+                     [[r, "X", r[1:], "Alfa - Foxtrot", tipo, "112233", "FFFFFF"] for r in ("R1", *rutas_sin_viajes)])
             escribir("trips.txt", ["route_id", "trip_id", "direction_id", "shape_id", "trip_headsign"],
                      [["R1", t, dr, sh, ""] for t, dr, sh, _ in viajes])
             escribir("stop_times.txt", ["trip_id", "stop_id", "stop_sequence"],
@@ -54,10 +60,14 @@ class Generadores(unittest.TestCase):
             escribir("shapes.txt", ["shape_id", "shape_pt_lat", "shape_pt_lon", "shape_pt_sequence"],
                      [[sh, la, lo, n] for sh, pts in trazados.items() for n, (la, lo) in enumerate(pts)])
             salida = os.path.join(d, "salida.json")
+            if previo:
+                with open(salida, "w", encoding="utf-8") as f:
+                    json.dump(previo, f)
             r = subprocess.run([sys.executable, os.path.join(SCRIPTS, script), d, *args, salida], capture_output=True, text=True)
             self.assertEqual(r.returncode, 0, r.stderr)
             with open(salida, encoding="utf-8") as f:
-                return next(iter(json.load(f)["routes"].values()))["dirs"]
+                datos = json.load(f)
+            return datos if todo else next(iter(datos["routes"].values()))["dirs"]
 
     def paradas(self, sentidos):
         return sorted("".join(s for s, _ in d["stops"]) for d in sentidos.values())
@@ -78,6 +88,27 @@ class Generadores(unittest.TestCase):
     def test_madrid_descarta_un_viaje_que_mezcla_ida_y_vuelta_si_hay_otro_bueno(self):
         sentidos = self.generar("build_madrid_buses.py", [("t1", "0", "s1", "AFBECD"), ("t2", "0", "s2", "ABCDEF")], {"s1": RECTO, "s2": RECTO})
         self.assertEqual(self.paradas(sentidos), ["ABCDEF"])
+
+    def test_madrid_elige_el_viaje_mas_completo_que_encaja_en_el_trazado(self):
+        # t1 tiene mas paradas, pero va y viene; t2 es el recorrido real de ese trazado.
+        sentidos = self.generar("build_madrid_buses.py", [("t1", "0", "s1", "AFBECDA"), ("t2", "0", "s1", "ABCDEF")], {"s1": RECTO})
+        self.assertEqual(self.paradas(sentidos), ["ABCDEF"])
+
+    def test_madrid_no_cambia_un_recorrido_real_por_un_viaje_que_solo_trae_las_cabeceras(self):
+        # El trazado pasa a mas de 300 m de una parada (linea 334): el viaje completo vale como aproximado.
+        rodeo = [(la, lo + (0.005 if s == "C" else 0)) for s, (la, lo) in PARADAS.items()]
+        rodeo = [p for i, p in enumerate(rodeo) if i not in (1, 3)]
+        sentidos = self.generar("build_madrid_buses.py", [("t1", "0", "s1", "ABCDEF"), ("t2", "0", "s1", "AF")], {"s1": rodeo})
+        self.assertEqual(self.paradas(sentidos), ["ABCDEF"])
+        self.assertTrue(sentidos["0"]["aprox"])
+
+    def test_madrid_conserva_las_rutas_que_el_feed_trae_sin_viajes(self):
+        previo = {"stops": {"Z": ["Zeta", 40, -3.7], "Y": ["Ye", 40.1, -3.7]},
+                  "routes": {"R2": {"code": "2", "name": "Vieja", "dirs": {"0": {"stops": [["Z", 0], ["Y", 11000]]}}},
+                             "R9": {"code": "9", "name": "Suprimida", "dirs": {"0": {"stops": [["Z", 0], ["Y", 11000]]}}}}}
+        datos = self.generar("build_madrid_buses.py", [("t1", "0", "s1", "ABC")], {"s1": RECTO}, previo=previo, rutas_sin_viajes=["R2"], todo=True)
+        self.assertEqual(sorted(datos["routes"]), ["R1", "R2"])          # R9 ya no esta en el feed
+        self.assertEqual(datos["stops"]["Z"][0], "Zeta")
 
     def test_madrid_conserva_un_recorrido_aproximado_mas_largo_que_su_variante_corta(self):
         mal_dibujado = [(la, lo + 0.01) for la, lo in RECTO]       # a unos 850 m de las paradas

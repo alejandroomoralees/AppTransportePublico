@@ -147,7 +147,7 @@
 
   /* Tipo de transporte: el elegido queda bajo una «lente» de cristal */
   .transport-field { border: 0; margin: 0; padding: 8px; min-width: 0; }
-  .transport-grid { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 2px; }
+  .transport-grid { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 2px; }
   .transport-option {
     display: flex; flex-direction: column; align-items: center; gap: 6px; min-width: 0;
     padding: 9px 0 8px; border: 0; border-radius: 18px; background: transparent; color: var(--label); cursor: pointer;
@@ -173,6 +173,25 @@
   .transport-option:focus-visible { outline: none; }
   .transport-option:focus-visible .transport-name { text-decoration: underline; }
   @media (prefers-reduced-motion: reduce) { .transport-option, .transport-option img, .transport-otro { transition: none; } }
+
+  /* Ciudad: desplegable y botón de ubicación en la misma fila */
+  .zona-row { display: flex; align-items: center; }
+  .zona-row .stack { flex: 1; min-width: 0; }
+  .zona-row .ghost { flex: none; padding: 8px 16px 8px 8px; font-size: 15px; letter-spacing: -0.24px; }
+  .ghost:disabled { opacity: .4; }
+  .nota { padding: 9px 16px; font-size: 13px; line-height: 18px; letter-spacing: -0.08px; color: var(--label-2); }
+
+  /* Cronómetro: tres momentos; el siguiente que toca marcar va destacado */
+  .crono { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; padding: 12px; }
+  .crono button {
+    display: flex; flex-direction: column; align-items: center; justify-content: space-between; gap: 4px; min-height: 68px;
+    padding: 9px 4px 8px; border: 0; border-radius: 16px; background: var(--fill); color: var(--label);
+  }
+  .crono span { font-size: 13px; line-height: 16px; letter-spacing: -0.08px; }
+  .crono b { font: 600 20px/24px var(--rounded); letter-spacing: 0; font-variant-numeric: tabular-nums; }
+  .crono .siguiente { background: var(--blue); color: #fff; }
+  .crono button:active:not(:disabled) { opacity: .6; }
+  .crono button:disabled { cursor: default; color: var(--label-2); }
 
   /* Distancia calculada */
   .result { padding: 14px 16px 12px; }
@@ -290,6 +309,13 @@
   <form id="form" autocomplete="off">
     <div class="group">
       <label class="row"><span>Fecha</span><input type="date" id="fecha" required></label>
+      <div class="zona-row">
+        <label class="stack"><span>Ciudad</span>
+          <select id="zona"><option value="">Todas</option></select>
+        </label>
+        <button class="ghost" id="ubicar" type="button">Usar mi ubicación</button>
+      </div>
+      <div class="nota" id="zonaMsg" role="status" hidden></div>
     </div>
 
     <div class="group">
@@ -322,7 +348,7 @@
     </div>
 
     <div class="group">
-      <label class="stack"><span>Ciudad / operador</span>
+      <label class="stack"><span>Operador</span>
         <select id="ciudad" required disabled><option value="">Selecciona el tipo primero</option></select>
       </label>
 
@@ -362,6 +388,12 @@
     <div class="error" id="error" role="alert" hidden></div>
 
     <div class="group">
+      <div class="crono" role="group" aria-label="Cronómetro">
+        <button type="button" data-paso="espero"><span>Empiezo a esperar</span><b>–</b></button>
+        <button type="button" data-paso="subo"><span>Me subo</span><b>–</b></button>
+        <button type="button" data-paso="bajo"><span>Me bajo</span><b>–</b></button>
+      </div>
+      <div class="sync-line"><span id="cronoInfo"></span><button class="ghost" id="cronoDeshacer" type="button" hidden>Deshacer</button></div>
       <label class="row"><span>Espera</span>
         <span class="unit"><input type="number" id="espera" inputmode="numeric" min="0" step="1" placeholder="0" required><small>min</small></span>
       </label>
@@ -447,6 +479,8 @@
       <div class="legal">
         <p>Tus trayectos se guardan solo en este dispositivo, en el almacenamiento del navegador. La app no usa
           cookies, analítica ni publicidad, no tiene cuentas y su autor no recibe ningún dato tuyo.</p>
+        <p>Si das permiso de ubicación, se usa solo para saber en qué ciudad estás y mostrar sus transportes. Se calcula
+          en el propio dispositivo: la app no guarda tu posición ni la envía a nadie, solo recuerda la última ciudad.</p>
         <p>Si configuras Google Sheets, los trayectos se envían directamente a la hoja de tu propia cuenta de Google,
           a través de la URL que escribes tú. Ese envío se rige por las condiciones de Google.</p>
         <p>La app está alojada en GitHub Pages. Como cualquier web, GitHub puede registrar la dirección IP de quien

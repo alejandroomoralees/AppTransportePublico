@@ -4,6 +4,11 @@ PWA para registrar trayectos en transporte público (fecha, operador, línea, se
 paradas, km reales, tiempo de espera y de trayecto). Funciona offline y guarda los
 datos solo en tu iPhone (localStorage).
 
+- **Cronómetro**: marca cuándo empiezas a esperar, cuándo subes y cuándo bajas, y rellena los
+  minutos. Sigue contando aunque se cierre la app.
+- **Ciudad**: con permiso de ubicación se elige sola y solo aparecen sus transportes. También se
+  puede elegir a mano. La posición no se guarda ni se envía.
+
 ## Publicar en GitHub Pages
 
 1. Crea un repositorio nuevo en GitHub (por ejemplo `mis-trayectos`), público.
@@ -73,8 +78,8 @@ una fila, hazlo en la propia hoja.
 | Tren → Cercanías de Cádiz (C1, C1a) | `data/cercanias-cadiz.json` | GTFS de Cercanías de Renfe (núcleo 31, líneas C) | ✅ |
 | Tren → Cercanías de Madrid | `data/cercanias-madrid.json` | GTFS de Cercanías de Renfe (núcleo 10T) | ✅ C1–C5, C7–C10; variantes C4a/b y C8a/b |
 | Tren → Rodalies de Catalunya | `data/rodalies-catalunya.json` | GTFS de Cercanías de Renfe (núcleo 51T) | ✅ 19 rutas/variantes, 203 paradas |
-| Autobús → Interurbanos de Madrid | `data/interurbanos-madrid.json` | GTFS del CRTM | ✅ 332 rutas, 6.629 paradas |
-| Autobús → Autobuses urbanos de Madrid | `data/urbano-madrid.json` | GTFS del CRTM | ✅ 107 rutas, 2.993 paradas |
+| Autobús → Interurbanos de Madrid | `data/interurbanos-madrid.json` | GTFS del CRTM | ✅ 343 rutas, 6.772 paradas |
+| Autobús → Autobuses urbanos de Madrid | `data/urbano-madrid.json` | GTFS del CRTM | ✅ 113 rutas, 3.079 paradas |
 | Autobús → EMT Madrid | `data/emt-madrid.json` | GTFS de EMT | ✅ 238 rutas, 4.939 paradas |
 | Autobús → Autobús de Cádiz (urbano) | `data/urbano-cadiz.json` | Orden y códigos de parada de las fichas del Ayuntamiento (líneas 2, 3, 5 y 7) ([2](https://turismo.cadiz.es/es/como-moverse-por-la-ciudad/l%C3%ADnea-2), [3](https://turismo.cadiz.es/es/como-moverse-por-la-ciudad/l%C3%ADnea-3), [5](https://turismo.cadiz.es/es/node/490), [7](https://turismo.cadiz.es/es/como-moverse-por-la-ciudad/l%C3%ADnea-7)); coordenadas de las paradas de todas las líneas de [OpenStreetMap](https://www.openstreetmap.org/copyright) (ODbL) | ✅ líneas 1, 2, 3, 5 y 7 · km aproximados; no hay GTFS público |
 | Metro → Metro de Madrid | `data/madrid-metro.json` | GTFS del CRTM; la línea 3 se conserva del conjunto manual anterior porque el feed no contiene viajes para ella | ✅ líneas 1–12 y R |
@@ -163,7 +168,9 @@ trazado ausente o a más de 300 m de las paradas se marcan como aproximados.
 El feed del CRTM junta a veces varias expediciones en un mismo viaje (hasta 25), seguidas,
 entrelazadas o mezclando ida y vuelta. El generador se queda con un solo recorrido y descarta los
 que van y vienen sin seguir el trazado; si no puede resolver alguno, avisa con «!!».
-En los datos actuales, la línea 483 trae las paradas desordenadas de origen, así que sus km no son fiables.
+
+Las rutas que el feed lista sin ningún viaje se conservan tal como estaban en el JSON anterior. En
+los datos actuales son las interurbanas 196, 223, 224, 224A, 226, 227, 229 y 819 y la urbana 5.
 
 ### Regenerar Metro y autobús de Barcelona (TMB)
 
@@ -205,7 +212,8 @@ Dos filas opcionales para casos puntuales:
 ## Añadir otro operador
 
 1. Genera su JSON con el script que corresponda y guárdalo en `data/`.
-2. En `app.js`, dentro de `CIUDADES`, añade `data: "data/su-archivo.json"` a la entrada.
+2. En `app.js`, dentro de `CIUDADES`, añade `data: "data/su-archivo.json"` a la entrada y su `zona`
+   (la ciudad en la que se ofrece). Si la ciudad es nueva, defínela en `ZONAS`, en `logica.js`.
 3. Añade el archivo a `ARCHIVOS` en `sw.js` y sube `VERSION`.
 
 ## Comprobar los cambios

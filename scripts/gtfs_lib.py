@@ -35,6 +35,9 @@ class Fuente:
                     yield t, int(row[iq]), row[is_].strip()
 
 
+MAX_TRAMOS_REPETIDOS = 0.15   # por encima, el viaje mezcla varias expediciones
+
+
 def un_recorrido(seq):
     """Deja una sola expedicion cuando el feed junta varias bajo el mismo trip_id.
     El CRTM lo hace en algunas lineas: el viaje trae el recorrido repetido (hasta 25 veces) y, si
@@ -43,10 +46,20 @@ def un_recorrido(seq):
     for p in range(1, len(seq) // 2 + 1):
         if all(seq[i] == seq[i - p] for i in range(p, len(seq))):
             return seq[:p] if len(seq) % p == 0 else seq[:p + 1]
+    # Un viaje parcial y luego vueltas seguidas desde la misma cabecera: valen las vueltas.
+    for k in (i for i in range(1, len(seq)) if seq[i] == seq[0]):
+        vuelta = un_recorrido(seq[k:])
+        if len(vuelta) >= k and len(seq) - k >= 2 * (len(vuelta) - 1) and len(vuelta) < len(seq) - k:
+            return vuelta
     # Entrelazadas: todas las paradas salen las mismas veces. La primera expedicion es la primera
     # en llegar a cada parada, asi que el orden de primera aparicion es el del recorrido.
     if len(set(Counter(seq).values())) == 1:
         return list(dict.fromkeys(seq))
+    # Vueltas que no son del todo iguales: vale la primera, si ya pasa por casi todas las paradas.
+    if tramos_repetidos(seq) > MAX_TRAMOS_REPETIDOS and seq[0] in seq[1:]:
+        vuelta = seq[:seq.index(seq[0], 1) + 1]
+        if len(set(vuelta)) >= 0.9 * len(set(seq)):
+            return vuelta
     return seq
 
 
@@ -55,9 +68,6 @@ def tramos_repetidos(seq):
     aunque pase dos veces por alguna parada; si es alta, son varios viajes mezclados."""
     tramos = list(zip(seq, seq[1:]))
     return 1 - len(set(tramos)) / len(tramos) if tramos else 0.0
-
-
-MAX_TRAMOS_REPETIDOS = 0.15
 
 
 def prioridad(seq):

@@ -2,7 +2,7 @@
 // Lógica de la app sin interfaz. Ejecutar todo con: node --test
 const test = require("node:test");
 const assert = require("node:assert/strict");
-const { calcularKm, etiquetasParadas, etiquetasSentidos, coloresInsignia, aCsv } = require("../logica.js");
+const { calcularKm, etiquetasParadas, etiquetasSentidos, coloresInsignia, aCsv, zonaCercana, minutosCronometro } = require("../logica.js");
 
 // Paradas separadas ~1,1 km entre sí, salvo A2, que está a unos 11 m de A.
 const datos = {
@@ -126,4 +126,39 @@ test("el CSV usa «;», coma decimal y marca los km aproximados", () => {
   assert.equal(f1, '"2026-12-10";"Autobús";"Cádiz";"1";"A";"B ""sur""";"4,5";"3";"12";"sí"');
   assert.match(f2, /;"2";"3";"12";"no"$/);
   assert.match(f3, /;"";"3";"12";""$/);
+});
+
+/* ---------- Ciudad según la ubicación ---------- */
+
+test("la ubicación se traduce en la ciudad que tiene transportes allí", () => {
+  assert.equal(zonaCercana(40.4169, -3.7035), "Madrid");       // Puerta del Sol
+  assert.equal(zonaCercana(36.6850, -6.1261), "Cádiz");        // Jerez
+  assert.equal(zonaCercana(41.9831, 2.8249), "Barcelona");     // Girona, con Rodalies
+});
+
+test("lejos de todas las ciudades con datos no se elige ninguna", () => {
+  assert.equal(zonaCercana(43.2630, -2.9350), "");             // Bilbao
+  assert.equal(zonaCercana(36.7213, -4.4214), "");             // Málaga
+});
+
+/* ---------- Cronómetro ---------- */
+
+const hora = (hms) => new Date("2026-12-10T" + hms).getTime();
+
+test("el cronómetro da los minutos de espera y de trayecto", () => {
+  assert.deepEqual(minutosCronometro({ espero: hora("08:00:00"), subo: hora("08:06:00"), bajo: hora("08:31:00") }), { espera: 6, trayecto: 25 });
+});
+
+test("los minutos se redondean al más cercano", () => {
+  assert.deepEqual(minutosCronometro({ espero: hora("08:00:00"), subo: hora("08:02:29"), bajo: hora("08:05:00") }), { espera: 2, trayecto: 3 });
+});
+
+test("lo que aún no se ha marcado queda sin minutos", () => {
+  assert.deepEqual(minutosCronometro({}), { espera: null, trayecto: null });
+  assert.deepEqual(minutosCronometro({ espero: hora("08:00:00") }), { espera: null, trayecto: null });
+  assert.deepEqual(minutosCronometro({ subo: hora("08:00:00"), bajo: hora("08:10:00") }), { espera: null, trayecto: 10 });
+});
+
+test("si cambia la hora del móvil hacia atrás no salen minutos negativos", () => {
+  assert.deepEqual(minutosCronometro({ espero: hora("08:05:00"), subo: hora("08:00:00") }), { espera: 0, trayecto: null });
 });

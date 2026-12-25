@@ -37,15 +37,13 @@ groups = defaultdict(list)
 for tid, trip in trips.items():
     if tid in seqs:
         groups[(trip["route_id"], trip.get("direction_id") or "0", trip.get("shape_id") or "")].append(tid)
-best = {key: max(ids, key=lambda tid: prioridad(seqs[tid])) for key, ids in groups.items()}
-print(f"Patterns: {len(best)}")
-for (route_id, direction, shape_id), tid in sorted(best.items()):
-    if tramos_repetidos(seqs[tid]) > MAX_TRAMOS_REPETIDOS:
-        print(f"  !! {routes[route_id].get('route_short_name')} direction {direction} shape {shape_id}: "
-              f"trip {tid} mixes several runs ({len(seqs[tid])} stops); review it by hand")
+# Candidate stop sequences of every pattern, the fullest first and mixed trips last.
+patterns = {key: sorted({tuple(seqs[tid]): tid for tid in ids}.items(), key=lambda item: prioridad(item[0]), reverse=True)
+            for key, ids in groups.items()}
+print(f"Patterns: {len(patterns)}")
 
 stops_all = {s["stop_id"]: s for s in source.filas("stops.txt")}
-needed_shapes = {key[2] for key in best if key[2]}
+needed_shapes = {key[2] for key in patterns if key[2]}
 shape_points = defaultdict(list)
 for row in source.filas("shapes.txt"):
     if row["shape_id"] in needed_shapes:
@@ -54,8 +52,18 @@ for points in shape_points.values():
     points.sort()
 
 routes_by_id = defaultdict(list)
-for key in sorted(best):
+for key in sorted(patterns):
     routes_by_id[key[0]].append(key)
+
+
+def fit(sequence, points):
+    """Stop offsets along the shape in its best orientation, and how far the worst stop is from it."""
+    if len(points) < 2:
+        return None, math.inf                       # without a shape there is nothing to fit
+    return min((paradas_con_offset(sequence, stops_all, points),
+                paradas_con_offset(sequence, stops_all, points[::-1])), key=lambda item: item[1])
+
+
 out_routes, used_stops = {}, set()
 approx_count = 0
 for route_id, route_groups in routes_by_id.items():
@@ -67,16 +75,25 @@ for route_id, route_groups in routes_by_id.items():
              "textColor": route.get("route_text_color") or "FFFFFF", "dirs": {}}
     seen_sequences, variants = {}, defaultdict(int)
     for _, direction, shape_id in route_groups:
-        tid = best[(route_id, direction, shape_id)]
-        sequence = [sid for sid in seqs[tid] if sid in stops_all]
-        if len(sequence) < 2:
-            continue
         points = [(lat, lon) for _, lat, lon in shape_points.get(shape_id, [])]
-        result, worst = None, math.inf              # without a shape there is nothing to fit
-        if len(points) >= 2:
-            candidates = [paradas_con_offset(sequence, stops_all, points),
-                         paradas_con_offset(sequence, stops_all, points[::-1])]
-            result, worst = min(candidates, key=lambda item: item[1])
+        # The fullest trip that fits the shape: some long ones mix runs and do not follow it.
+        chosen = None
+        for stop_ids, trip_id in patterns[(route_id, direction, shape_id)]:
+            sequence = [sid for sid in stop_ids if sid in stops_all]
+            if len(sequence) < 2:
+                continue
+            option = (sequence, trip_id, *fit(sequence, points))
+            chosen = chosen or option
+            # A trip with only the termini fits any shape, but it does not replace the real route.
+            if option[3] <= 300 and len(sequence) * 3 > len(chosen[0]):
+                chosen = option
+                break
+        if not chosen:
+            continue
+        sequence, tid, result, worst = chosen
+        if tramos_repetidos(sequence) > MAX_TRAMOS_REPETIDOS:
+            print(f"  !! {code} direction {direction} shape {shape_id}: trip {tid} mixes several runs "
+                  f"({len(sequence)} stops); review it by hand")
         approx = worst > 300
         if approx:
             result, _ = paradas_con_offset(sequence, stops_all, [])
@@ -113,13 +130,27 @@ for route_id, route_groups in routes_by_id.items():
     if entry["dirs"]:
         out_routes[route_id] = entry
 
+stops_out = {sid: [stops_all[sid]["stop_name"], round(float(stops_all[sid]["stop_lat"]), 5), round(float(stops_all[sid]["stop_lon"]), 5)] for sid in used_stops}
+# Routes listed in the feed without trips keep what the output file already had for them.
+if os.path.isfile(OUT):
+    with open(OUT, encoding="utf-8") as f:
+        previous_data = json.load(f)
+    for route_id in routes.keys() - out_routes.keys():
+        kept = previous_data["routes"].get(route_id)
+        if kept:
+            print(f"  Kept {kept['code']} from the previous file: the feed has no trips for it")
+            out_routes[route_id] = kept
+            for pattern in kept["dirs"].values():
+                for sid, _ in pattern["stops"]:
+                    stops_out.setdefault(sid, previous_data["stops"][sid])
+
 out = {
     "fuente": "crtm-gtfs" + (":" + PREFIX if PREFIX else "") if routes and next(iter(routes.values())).get("agency_id") == "CRTM" else "emt-gtfs",
-    "stops": {sid: [stops_all[sid]["stop_name"], round(float(stops_all[sid]["stop_lat"]), 5), round(float(stops_all[sid]["stop_lon"]), 5)] for sid in sorted(used_stops)},
+    "stops": dict(sorted(stops_out.items())),
     "routes": dict(sorted(out_routes.items(), key=lambda item: (re.sub(r"\d+", lambda m: m.group().zfill(6), item[1]["code"].casefold()), item[0]))),
 }
 os.makedirs(os.path.dirname(OUT) or ".", exist_ok=True)
 with open(OUT, "w", encoding="utf-8") as f:
     json.dump(out, f, ensure_ascii=False, separators=(",", ":"))
-print(f"OK: {OUT} ({os.path.getsize(OUT)/1024:.0f} KB), {len(out_routes)} routes, {len(used_stops)} stops, {approx_count} approximate patterns")
+print(f"OK: {OUT} ({os.path.getsize(OUT)/1024:.0f} KB), {len(out_routes)} routes, {len(stops_out)} stops, {approx_count} approximate patterns")
 

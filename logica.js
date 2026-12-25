@@ -116,6 +116,35 @@ function coloresInsignia(color, colorTexto) {
   return { fondo, texto: contraste(fondo, "#000000") > contraste(fondo, "#FFFFFF") ? "#000000" : "#FFFFFF" };
 }
 
+/* ---------- Ciudad según la ubicación ---------- */
+
+// Centro de cada ciudad y radio que cubre las paradas de todos sus operadores (los tests lo comprueban).
+const ZONAS = {
+  "Barcelona": { lat: 41.39, lon: 2.17, radioKm: 200 },      // Rodalies llega hasta Caspe
+  "Cádiz": { lat: 36.53, lon: -6.20, radioKm: 70 },
+  "Granada": { lat: 37.17, lon: -3.60, radioKm: 25 },
+  "Madrid": { lat: 40.42, lon: -3.70, radioKm: 130 },        // interurbanos, hasta Castilla-La Mancha
+  "Sevilla": { lat: 37.39, lon: -5.98, radioKm: 30 },
+};
+
+// Ciudad más cercana entre las que llegan hasta ese punto, o "" si no hay ninguna.
+function zonaCercana(lat, lon) {
+  let mejor = "", minimo = Infinity;
+  for (const [nombre, z] of Object.entries(ZONAS)) {
+    const km = Math.hypot(lat - z.lat, (lon - z.lon) * Math.cos((z.lat * Math.PI) / 180)) * 111.2;
+    if (km <= z.radioKm && km < minimo) { mejor = nombre; minimo = km; }
+  }
+  return mejor;
+}
+
+/* ---------- Cronómetro ---------- */
+
+// marcas: { espero, subo, bajo } en milisegundos. null en lo que aún no se puede saber.
+function minutosCronometro({ espero, subo, bajo }) {
+  const minutos = (a, b) => (a && b ? Math.max(0, Math.round((b - a) / 60000)) : null);
+  return { espera: minutos(espero, subo), trayecto: minutos(subo, bajo) };
+}
+
 /* ---------- CSV ---------- */
 
 // Formato de Excel en español: separador «;» y coma decimal, para que abra en columnas.
@@ -130,4 +159,4 @@ function aCsv(lista) {
   return [cab.join(";"), ...filas].join("\r\n");
 }
 
-if (typeof module !== "undefined") module.exports = { esCircular, calcularKm, etiquetasParadas, etiquetasSentidos, coloresInsignia, aCsv };
+if (typeof module !== "undefined") module.exports = { ZONAS, zonaCercana, minutosCronometro, esCircular, calcularKm, etiquetasParadas, etiquetasSentidos, coloresInsignia, aCsv };
