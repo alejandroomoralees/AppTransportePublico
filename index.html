@@ -35,6 +35,7 @@
     --glass-edge: rgba(255, 255, 255, .8);
     --glass-shadow: 0 10px 30px rgba(32, 48, 96, .1), 0 1px 2px rgba(32, 48, 96, .06);
     --pressed: rgba(0, 0, 0, .06);
+    --hoja: rgba(247, 248, 252, .9);     /* hoja de selección y avisos: más opaca, para leer bien */
     --ambient: radial-gradient(60% 45% at 8% 0%, rgba(64, 156, 255, .38), transparent 70%),
                radial-gradient(55% 40% at 100% 22%, rgba(255, 128, 190, .26), transparent 70%),
                radial-gradient(60% 45% at 0% 72%, rgba(76, 217, 160, .26), transparent 70%),
@@ -53,6 +54,7 @@
       --glass-edge: rgba(255, 255, 255, .14);
       --glass-shadow: 0 10px 30px rgba(0, 0, 0, .45);
       --pressed: rgba(255, 255, 255, .08);
+      --hoja: rgba(28, 28, 32, .9);
       --ambient: radial-gradient(60% 45% at 8% 0%, rgba(10, 132, 255, .42), transparent 70%),
                  radial-gradient(55% 40% at 100% 22%, rgba(191, 90, 242, .3), transparent 70%),
                  radial-gradient(60% 45% at 0% 72%, rgba(48, 209, 140, .2), transparent 70%),
@@ -182,16 +184,102 @@
   .nota { padding: 9px 16px; font-size: 13px; line-height: 18px; letter-spacing: -0.08px; color: var(--label-2); }
 
   /* Cronómetro: tres momentos; el siguiente que toca marcar va destacado */
-  .crono { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; padding: 12px; }
+  .crono-info { display: flex; align-items: center; gap: 8px; min-height: 44px; padding: 6px 16px 0; font-size: 15px; letter-spacing: -0.24px; color: var(--label-2); }
+  .crono-info b { font: 700 24px/30px var(--rounded); letter-spacing: 0; font-variant-numeric: tabular-nums; color: var(--label); }
+  .crono-info .ghost { margin-left: auto; }
+  .crono { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; padding: 6px 12px 12px; }
+  .group > .crono::before { content: none !important; }
   .crono button {
-    display: flex; flex-direction: column; align-items: center; justify-content: space-between; gap: 4px; min-height: 68px;
-    padding: 9px 4px 8px; border: 0; border-radius: 16px; background: var(--fill); color: var(--label);
+    display: flex; flex-direction: column; align-items: center; justify-content: space-between; gap: 4px; min-height: 72px;
+    padding: 10px 4px 9px; border: 0; border-radius: 16px; background: var(--fill); color: var(--label);
+    touch-action: manipulation; transition: transform .2s cubic-bezier(.3, 1.6, .5, 1);
   }
   .crono span { font-size: 13px; line-height: 16px; letter-spacing: -0.08px; }
   .crono b { font: 600 20px/24px var(--rounded); letter-spacing: 0; font-variant-numeric: tabular-nums; }
-  .crono .siguiente { background: var(--blue); color: #fff; }
-  .crono button:active:not(:disabled) { opacity: .6; }
+  .crono .siguiente { background: linear-gradient(180deg, rgba(64, 156, 255, .95), rgba(0, 110, 245, .95)); color: #fff; box-shadow: inset 0 1px 0 rgba(255, 255, 255, .4), 0 6px 16px rgba(0, 96, 230, .25); }
+  .crono button:active:not(:disabled) { transform: scale(.96); }
   .crono button:disabled { cursor: default; color: var(--label-2); }
+  .minutos { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .minutos .row { min-width: 0; padding: 6px 14px; gap: 6px; }
+  @media (max-width: 360px) { .minutos .row { padding: 6px 10px; gap: 4px; font-size: 15px; } .minutos small { font-size: 14px; } }
+  .minutos .row + .row { box-shadow: inset 0.5px 0 0 var(--sep); }
+
+  /* Título pequeño de una sección, como en Ajustes */
+  .cabecera { margin: 0 16px 7px; font-size: 13px; line-height: 18px; letter-spacing: -0.08px; color: var(--label-2); }
+
+  /* Trayectos habituales: tarjetas que se deslizan en horizontal */
+  .habituales, .anios { display: flex; gap: 10px; overflow-x: auto; margin: 0 -16px; padding: 0 16px 20px; scrollbar-width: none; scroll-padding: 0 16px; scroll-snap-type: x proximity; }
+  .habituales::-webkit-scrollbar, .anios::-webkit-scrollbar { display: none; }
+  .habitual {
+    flex: none; max-width: 250px; min-height: 60px; padding: 10px 14px; border: 0; border-radius: 18px; text-align: left; color: var(--label); scroll-snap-align: start;
+    background: linear-gradient(180deg, var(--glass-top), var(--glass)); box-shadow: inset 0 1px 0 var(--glass-edge), inset 0 0 0 0.5px var(--glass-edge), 0 4px 14px rgba(32, 48, 96, .08);
+    display: flex; align-items: center; gap: 8px; transition: transform .2s cubic-bezier(.3, 1.6, .5, 1);
+  }
+  .habitual:active { transform: scale(.97); }
+  .habitual .badge { margin: 0; flex: none; }
+  .habitual > span:last-child { min-width: 0; font-size: 15px; line-height: 20px; letter-spacing: -0.24px; }
+  .habitual span span { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .habitual span span + span { color: var(--label-2); }
+
+  /* Campo que abre la hoja de selección: se puede tocar en toda la fila */
+  .campo button {
+    display: block; width: 100%; padding: 2px 22px 4px 0; border: 0; text-align: left; color: var(--label);
+    background: var(--chevron-updown) no-repeat right 2px center; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  }
+  .campo button::after { content: ""; position: absolute; inset: 0; }
+  .campo button:disabled { color: var(--label-3); cursor: default; }
+  .campo button.vacio:not(:disabled) { color: var(--blue); }
+  .campo:has(button:active:not(:disabled)) { background: var(--pressed); }
+
+  /* Hoja inferior con buscador */
+  html:has(.hoja[open]) { overflow: hidden; }
+  .hoja {
+    position: fixed; inset: auto 0 0; width: 100%; max-width: 600px; height: 88vh; height: 88dvh; max-height: none; margin: 0 auto; padding: 0; border: 0;
+    border-radius: 28px 28px 0 0; color: var(--label); background: var(--hoja); overflow: hidden;
+    -webkit-backdrop-filter: blur(30px) saturate(190%); backdrop-filter: blur(30px) saturate(190%);
+    box-shadow: inset 0 1px 0 var(--glass-edge), 0 -10px 40px rgba(0, 0, 0, .2);
+  }
+  .hoja[open] { display: flex; flex-direction: column; animation: sube .3s cubic-bezier(.2, .9, .3, 1); }
+  .hoja::backdrop { background: rgba(0, 0, 0, .3); }
+  @keyframes sube { from { transform: translateY(100%); } }
+  .hoja-cab { flex: none; display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 16px 16px 10px 20px; }
+  .hoja-cab h2 { margin: 0; outline: none; }
+  .hoja-cerrar { flex: none; width: 44px; height: 44px; margin: -7px; padding: 7px; border: 0; background: none; }
+  .hoja-cerrar svg { display: block; width: 30px; height: 30px; padding: 9px; border-radius: 50%; background: var(--fill); fill: none; stroke: var(--label-2); stroke-width: 2; stroke-linecap: round; }
+  .hoja > input { flex: none; margin: 0 16px 10px; padding: 9px 14px; border-radius: 12px; background: var(--fill); }
+  .hoja > input:focus-visible { outline: 2px solid var(--blue); outline-offset: 0; }
+  .hoja-lista { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding-bottom: calc(env(safe-area-inset-bottom) + 24px); border-top: 0.5px solid var(--sep); }
+  .opcion {
+    position: relative; display: flex; align-items: center; gap: 10px; width: 100%; min-height: 48px; padding: 9px 20px; border: 0;
+    background: none; color: var(--label); text-align: left; font-size: 16px; line-height: 21px; letter-spacing: -0.3px;
+  }
+  .opcion::after { content: ""; position: absolute; left: 20px; right: 0; bottom: 0; border-bottom: 0.5px solid var(--sep); }
+  .opcion:active:not(:disabled) { background: var(--pressed); }
+  .opcion .badge { flex: none; margin: 0; min-width: 44px; }
+  .opcion .txt { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+  .opcion small { flex: none; font-size: 14px; color: var(--label-2); font-variant-numeric: tabular-nums; }
+  .opcion[aria-current="true"] .txt { font-weight: 600; color: var(--blue); }
+  .opcion:disabled { cursor: default; color: var(--label-3); }
+  .opcion small.cerca { padding: 2px 9px; border-radius: 999px; font-weight: 600; color: var(--blue); background: var(--fill); }
+  /* Paradas dibujadas sobre la línea, con su color */
+  .opcion.parada { padding-left: 46px; }
+  .opcion.parada::after { left: 46px; }
+  .opcion.parada::before { content: ""; position: absolute; left: 23px; top: 0; bottom: 0; width: 4px; background: var(--linea); }
+  .opcion.parada:first-child::before { top: 50%; }
+  .opcion.parada:last-child::before { bottom: 50%; }
+  .buscando .opcion.parada::before { content: none; }
+  .opcion.parada i { position: absolute; left: 18px; top: calc(50% - 7px); width: 14px; height: 14px; border-radius: 50%; border: 3px solid var(--linea); background: var(--group); }
+  .opcion.parada[aria-current="true"] i { background: var(--linea); }
+  .opcion.parada:disabled i, .opcion.parada:disabled::before { opacity: .35; }
+  @media (prefers-reduced-motion: reduce) { .hoja[open] { animation: none; } .habitual, .crono button { transition: none; } }
+
+  /* Aviso breve sobre el botón de guardar */
+  .aviso {
+    width: fit-content; max-width: 100%; margin: 0 auto 10px; padding: 9px 18px; border-radius: 999px; font-size: 15px; letter-spacing: -0.24px; text-align: center;
+    color: var(--label); background: var(--hoja); box-shadow: var(--glass-shadow), inset 0 0 0 0.5px var(--glass-edge);
+    -webkit-backdrop-filter: blur(26px); backdrop-filter: blur(26px); opacity: 0; transform: translateY(8px); transition: opacity .25s, transform .25s;
+  }
+  .aviso.visible { opacity: 1; transform: none; }
 
   /* Distancia calculada */
   .result { padding: 14px 16px 12px; }
@@ -240,13 +328,33 @@
   .danger { color: var(--red); }
   :focus-visible { outline: 2px solid var(--blue); outline-offset: 2px; }
 
-  /* Resumen: tres cifras en una sección, como en Salud/Fitness */
-  .stats { display: grid; grid-template-columns: repeat(3, 1fr); }
+  /* Resumen: cuatro cifras en una sección, como en Salud/Fitness */
+  .anios { gap: 8px; padding-bottom: 12px; }
+  .anios button { flex: none; min-height: 36px; padding: 6px 16px; border: 0; border-radius: 999px; background: var(--fill); color: var(--label); font-size: 15px; font-weight: 500; position: relative; }
+  .anios button::after { content: ""; position: absolute; inset: -4px 0; }
+  .anios button[aria-pressed="true"] { background: var(--blue); color: #fff; font-weight: 600; }
+  .stats { display: grid; grid-template-columns: repeat(2, 1fr); }
   .stat { padding: 12px 8px 11px; text-align: center; }
-  .stat + .stat { box-shadow: inset 0.5px 0 0 var(--sep); }
-  .group.stats > .stat::before { content: none; }
-  .stat b { display: block; font: 600 28px/34px var(--rounded); letter-spacing: 0; font-variant-numeric: tabular-nums; }
+  .stat:nth-child(even) { box-shadow: inset 0.5px 0 0 var(--sep); }
+  .group.stats > .stat:nth-child(2)::before { content: none; }
+  .group.stats > .stat:nth-child(4)::before { left: 0; }
+  .stat b { display: block; font: 600 26px/32px var(--rounded); letter-spacing: 0; }
   .stat small { font-size: 13px; color: var(--label-2); letter-spacing: -0.08px; }
+  /* Barras: una por mes o por año. La elegida manda en el texto de debajo */
+  .grafico { display: flex; padding: 12px 12px 8px; }
+  .grafico button { flex: 1; min-width: 0; padding: 0; border: 0; background: none; color: var(--label-2); font-size: 12px; line-height: 16px; letter-spacing: 0; text-align: center; }
+  .grafico span { display: flex; flex-direction: column; justify-content: flex-end; align-items: center; height: 120px; margin-bottom: 5px; border-bottom: 1px solid var(--sep); font-variant-numeric: tabular-nums; }
+  .grafico i { display: block; width: calc(100% - 4px); max-width: 22px; margin-top: 3px; border-radius: 4px 4px 0 0; background: var(--blue); opacity: .45; }
+  .grafico [aria-pressed="true"] { color: var(--label); font-weight: 600; }
+  .grafico [aria-pressed="true"] i { opacity: 1; }
+  .reparto { display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 4px 12px; padding: 9px 16px; }
+  .reparto > img, .reparto > .trip-icon-otro { width: 28px; height: 28px; border-radius: 7px; margin: 0; }
+  .reparto .badge { margin: 0; min-width: 44px; }
+  .reparto p { margin: 0; min-width: 0; font-size: 16px; letter-spacing: -0.3px; }
+  .reparto p span { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .reparto p small { display: block; font-size: 13px; line-height: 17px; letter-spacing: -0.08px; color: var(--label-2); }
+  .reparto > b { font: 600 17px/22px var(--rounded); letter-spacing: 0; font-variant-numeric: tabular-nums; }
+  .barra { display: block; height: 6px; margin-top: 5px; border-radius: 0 3px 3px 0; background: var(--blue); min-width: 3px; }
 
   /* Historial */
   .trip { display: grid; grid-template-columns: 34px 1fr; gap: 12px; padding: 11px 16px; }
@@ -308,6 +416,28 @@
 
   <form id="form" autocomplete="off">
     <div class="group">
+      <div class="crono-info"><span id="cronoInfo"></span><b id="cronoVa" role="timer" aria-live="off"></b><button class="ghost" id="cronoDeshacer" type="button" hidden>Deshacer</button></div>
+      <div class="crono" role="group" aria-label="Cronómetro">
+        <button type="button" data-paso="espero"><span>Empiezo a esperar</span><b>–</b></button>
+        <button type="button" data-paso="subo"><span>Me subo</span><b>–</b></button>
+        <button type="button" data-paso="bajo"><span>Me bajo</span><b>–</b></button>
+      </div>
+      <div class="minutos">
+        <label class="row"><span>Espera</span>
+          <span class="unit"><input type="number" id="espera" inputmode="numeric" min="0" step="1" placeholder="0" required><small>min</small></span>
+        </label>
+        <label class="row"><span>Trayecto</span>
+          <span class="unit"><input type="number" id="trayecto" inputmode="numeric" min="0" step="1" placeholder="0" required><small>min</small></span>
+        </label>
+      </div>
+    </div>
+
+    <div id="habitualesCaja" hidden>
+      <p class="cabecera" id="habitualesTitulo">Repetir un trayecto</p>
+      <div class="habituales" id="habituales" role="group" aria-labelledby="habitualesTitulo"></div>
+    </div>
+
+    <div class="group">
       <label class="row"><span>Fecha</span><input type="date" id="fecha" required></label>
       <div class="zona-row">
         <label class="stack"><span>Ciudad</span>
@@ -356,25 +486,29 @@
         <input type="text" id="otroTexto" placeholder="Ej. Bus urbano de Jerez">
       </label>
 
-      <label class="stack" id="wrapLinea"><span>Línea</span>
-        <select id="linea" disabled><option value="">—</option></select>
-      </label>
+      <div class="stack campo" id="wrapLinea"><span id="t-linea">Línea</span>
+        <button type="button" data-hoja="linea" aria-labelledby="t-linea v-linea" aria-haspopup="dialog" disabled><span id="v-linea">—</span></button>
+        <select id="linea" hidden disabled><option value="">—</option></select>
+      </div>
 
       <label class="stack" id="wrapLineaOtra" hidden><span>Línea (número o nombre)</span>
         <input type="text" id="lineaOtra" placeholder="Ej. 5" autocapitalize="off" spellcheck="false">
       </label>
 
-      <label class="stack" id="wrapSentido"><span>Sentido</span>
-        <select id="sentido" disabled><option value="">—</option></select>
-      </label>
+      <div class="stack campo" id="wrapSentido"><span id="t-sentido">Sentido</span>
+        <button type="button" data-hoja="sentido" aria-labelledby="t-sentido v-sentido" aria-haspopup="dialog" disabled><span id="v-sentido">—</span></button>
+        <select id="sentido" hidden disabled><option value="">—</option></select>
+      </div>
 
-      <label class="stack" id="wrapOrigen"><span>Parada de origen</span>
-        <select id="origen" disabled><option value="">—</option></select>
-      </label>
+      <div class="stack campo" id="wrapOrigen"><span id="t-origen">Parada de origen</span>
+        <button type="button" data-hoja="origen" aria-labelledby="t-origen v-origen" aria-haspopup="dialog" disabled><span id="v-origen">—</span></button>
+        <select id="origen" hidden disabled><option value="">—</option></select>
+      </div>
 
-      <label class="stack" id="wrapDestino"><span>Parada de destino</span>
-        <select id="destino" disabled><option value="">—</option></select>
-      </label>
+      <div class="stack campo" id="wrapDestino"><span id="t-destino">Parada de destino</span>
+        <button type="button" data-hoja="destino" aria-labelledby="t-destino v-destino" aria-haspopup="dialog" disabled><span id="v-destino">—</span></button>
+        <select id="destino" hidden disabled><option value="">—</option></select>
+      </div>
 
       <label class="row" id="wrapKmManual" hidden><span>Distancia</span>
         <span class="unit"><input type="number" id="kmManual" inputmode="decimal" min="0" step="0.1" placeholder="0,0"><small>km</small></span>
@@ -387,28 +521,28 @@
     </div>
     <div class="error" id="error" role="alert" hidden></div>
 
-    <div class="group">
-      <div class="crono" role="group" aria-label="Cronómetro">
-        <button type="button" data-paso="espero"><span>Empiezo a esperar</span><b>–</b></button>
-        <button type="button" data-paso="subo"><span>Me subo</span><b>–</b></button>
-        <button type="button" data-paso="bajo"><span>Me bajo</span><b>–</b></button>
-      </div>
-      <div class="sync-line"><span id="cronoInfo"></span><button class="ghost" id="cronoDeshacer" type="button" hidden>Deshacer</button></div>
-      <label class="row"><span>Espera</span>
-        <span class="unit"><input type="number" id="espera" inputmode="numeric" min="0" step="1" placeholder="0" required><small>min</small></span>
-      </label>
-      <label class="row"><span>Trayecto</span>
-        <span class="unit"><input type="number" id="trayecto" inputmode="numeric" min="0" step="1" placeholder="0" required><small>min</small></span>
-      </label>
-    </div>
   </form>
 
-
   <h2>Resumen</h2>
+  <div class="anios" id="anios" role="group" aria-label="Año del resumen" hidden></div>
   <div class="group stats">
     <div class="stat"><b id="sViajes">0</b><small>trayectos</small></div>
     <div class="stat"><b id="sKm">0</b><small>km</small></div>
-    <div class="stat"><b id="sEspera">0</b><small>min de espera</small></div>
+    <div class="stat"><b id="sTrayecto">0 min</b><small>en trayecto</small></div>
+    <div class="stat"><b id="sEspera">0 min</b><small>esperando</small></div>
+  </div>
+  <div id="resumenDetalle" hidden>
+    <p class="cabecera" id="graficoTitulo">Trayectos por mes</p>
+    <div class="group">
+      <div class="grafico" id="grafico" role="group" aria-labelledby="graficoTitulo"></div>
+      <div class="nota" id="graficoDetalle" role="status"></div>
+    </div>
+    <p class="cabecera">Por transporte</p>
+    <div class="group" id="porTipo"></div>
+    <div id="porLineaCaja">
+      <p class="cabecera">Líneas más usadas</p>
+      <div class="group" id="porLinea"></div>
+    </div>
   </div>
 
   <h2>Historial</h2>
@@ -479,8 +613,8 @@
       <div class="legal">
         <p>Tus trayectos se guardan solo en este dispositivo, en el almacenamiento del navegador. La app no usa
           cookies, analítica ni publicidad, no tiene cuentas y su autor no recibe ningún dato tuyo.</p>
-        <p>Si das permiso de ubicación, se usa solo para saber en qué ciudad estás y mostrar sus transportes. Se calcula
-          en el propio dispositivo: la app no guarda tu posición ni la envía a nadie, solo recuerda la última ciudad.</p>
+        <p>Si das permiso de ubicación, se usa solo para saber en qué ciudad estás, mostrar sus transportes y señalar la
+          parada de la línea que tienes más cerca. Se calcula en el propio dispositivo: la app no guarda tu posición ni la envía a nadie, solo recuerda la última ciudad.</p>
         <p>Si configuras Google Sheets, los trayectos se envían directamente a la hoja de tu propia cuenta de Google,
           a través de la URL que escribes tú. Ese envío se rige por las condiciones de Google.</p>
         <p>La app está alojada en GitHub Pages. Como cualquier web, GitHub puede registrar la dirección IP de quien
@@ -508,8 +642,18 @@
 </main>
 
 <div class="dock">
+  <div class="aviso" id="aviso" role="status"></div>
   <button class="primary" id="guardar" form="form" type="submit"><span>Guardar trayecto</span><span class="primary-km" id="guardarKm" hidden></span></button>
 </div>
+
+<dialog class="hoja" id="hoja" aria-labelledby="hojaTitulo">
+  <div class="hoja-cab">
+    <h2 id="hojaTitulo" tabindex="-1" autofocus></h2>
+    <button class="hoja-cerrar" id="hojaCerrar" type="button" aria-label="Cerrar"><svg viewBox="0 0 14 14" aria-hidden="true"><path d="m2 2 10 10M12 2 2 12"/></svg></button>
+  </div>
+  <input type="search" id="hojaBuscar" autocapitalize="off" autocorrect="off" autocomplete="off" spellcheck="false" enterkeyhint="search">
+  <div class="hoja-lista" id="hojaLista"></div>
+</dialog>
 
 <script src="logica.js"></script>
 <script src="app.js"></script>

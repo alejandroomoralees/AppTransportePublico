@@ -57,7 +57,7 @@ const el = {
   error: $("error"), form: $("form"), historial: $("historial"),
 };
 
-const cache = {};          // url -> datos GTFS
+const cache = {};          // url -> promesa con los datos GTFS
 let datos = null;          // datos del operador seleccionado
 let kmActual = null;       // km calculados del trayecto en pantalla
 
@@ -72,6 +72,7 @@ function fillSelect(sel, items, placeholder) {
   sel.append(new Option(placeholder, ""));
   items.forEach(([value, label]) => sel.append(new Option(label, value)));
   sel.disabled = items.length === 0;
+  pintarCampo(sel);
 }
 
 function mostrarError(msg) {
@@ -89,6 +90,17 @@ function mostrarKmBoton(km, aprox) {
   el.guardarKm.textContent = el.guardarKm.hidden ? "" : (aprox ? "≈ " : "") + km.toFixed(1).replace(".", ",") + " km";
 }
 
+const textoKm = (km) => km.toLocaleString("es-ES", { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+
+let timerAviso = null;
+function avisar(txt) {
+  const aviso = $("aviso");
+  aviso.textContent = txt;
+  aviso.classList.add("visible");
+  clearTimeout(timerAviso);
+  timerAviso = setTimeout(() => aviso.classList.remove("visible"), 3500);
+}
+
 const escapeHtml = (s) =>
   String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 
@@ -99,11 +111,12 @@ function insignia(codigo, color, colorTexto) {
 
 /* ---------- Carga de datos GTFS ---------- */
 
-async function cargarDatos(url) {
-  if (cache[url]) return cache[url];
-  const r = await fetch(url);
-  if (!r.ok) throw new Error("No se pudieron cargar las líneas (" + r.status + ")");
-  return (cache[url] = await r.json());
+// Se guarda la promesa: si se pide dos veces seguidas, solo se descarga una.
+function cargarDatos(url) {
+  return (cache[url] = cache[url] || fetch(url).then((r) => {
+    if (!r.ok) throw new Error("No se pudieron cargar las líneas (" + r.status + ")");
+    return r.json();
+  }).catch((e) => { delete cache[url]; throw e; }));
 }
 
 /* ---------- Cascada de desplegables ---------- */
@@ -155,7 +168,7 @@ el.tipo.addEventListener("change", () => {
 let cargaActual = 0;        // cada cambio de operador invalida las cargas anteriores aún en curso
 let cargando = false;       // las líneas del operador elegido aún no han llegado
 
-el.ciudad.addEventListener("change", async () => {
+async function elegirOperador() {
   resetDesde(2);
   datos = null;                                   // nunca reutilizar las líneas del operador anterior
   const carga = ++cargaActual;
@@ -195,7 +208,8 @@ el.ciudad.addEventListener("change", async () => {
     .sort((a, b) => a[1].localeCompare(b[1], "es", { numeric: true }));
   fillSelect(el.linea, lineas, "Selecciona la línea…");
   el.linea.append(new Option("Otra línea (km a mano)", OTRA));
-});
+}
+el.ciudad.addEventListener("change", elegirOperador);
 
 el.linea.addEventListener("change", () => {
   resetDesde(3);
@@ -219,6 +233,113 @@ el.sentido.addEventListener("change", () => {
   fillSelect(el.destino, paradas, "Parada de destino…");
 });
 
+/* ---------- Hoja de selección con buscador ---------- */
+
+// Línea, sentido y paradas se eligen en una hoja con buscador. Los <select> siguen guardando el valor
+// (ocultos) y todo lo demás trabaja con ellos.
+const CAMPOS = ["linea", "sentido", "origen", "destino"];
+const hoja = { dlg: $("hoja"), titulo: $("hojaTitulo"), buscar: $("hojaBuscar"), lista: $("hojaLista"), sel: null, movida: false };
+let posicion = null;         // { lat, lon, cuando }: solo en memoria, para señalar la parada más cercana
+
+function pintarCampo(sel) {
+  const boton = document.querySelector(`[data-hoja="${sel.id}"]`);
+  if (!boton) return;
+  const ruta = sel === el.linea && datos && datos.routes[sel.value];
+  boton.disabled = sel.disabled;
+  boton.classList.toggle("vacio", !sel.value);
+  boton.firstElementChild.innerHTML = ruta
+    ? insignia(ruta.code, ruta.color, ruta.textColor) + escapeHtml(ruta.name)
+    : escapeHtml(sel.selectedOptions[0] ? sel.selectedOptions[0].text : "—");
+}
+
+function pintarHoja() {
+  const sel = hoja.sel, consulta = hoja.buscar.value;
+  const deParadas = sel === el.origen || sel === el.destino;
+  const opciones = [...sel.options].filter((o) => o.value !== "" && o.value !== OTRA);
+  const hallados = buscar(opciones.map((o) => o.text), consulta, sel === el.linea);
+  const actual = (valor) => (valor === sel.value ? ' aria-current="true"' : "");
+  hoja.lista.classList.toggle("buscando", !!consulta.trim());
+
+  let html;
+  if (deParadas) {
+    const lista = listaActual();
+    const reciente = posicion && Date.now() - posicion.cuando < 120000;
+    const cerca = reciente ? paradaCercana(datos, lista, posicion.lat, posicion.lon) : null;
+    const origen = sel === el.destino && el.origen.value !== "" ? Number(el.origen.value) : null;
+    hoja.lista.style.setProperty("--linea", coloresInsignia(datos.routes[el.linea.value].color).fondo);
+    html = hallados.map((i) => {
+      // Al elegir destino se ven los km desde el origen y se apagan las paradas a las que no se llega.
+      const km = origen === null ? null : calcularKm(datos, lista, origen, i);
+      let nota = "";
+      if (cerca && cerca.i === i && cerca.metros < 1500) nota = `<small class="cerca">a ${Math.max(10, Math.round(cerca.metros / 10) * 10)} m de ti</small>`;
+      if (km !== null) nota += `<small>${km.toFixed(1).replace(".", ",")} km</small>`;
+      else if (i === origen) nota += "<small>origen</small>";
+      return `<button type="button" class="opcion parada" data-valor="${i}"${actual(String(i))}${origen !== null && km === null ? " disabled" : ""}>` +
+        `<i></i><span class="txt">${escapeHtml(opciones[i].text)}</span>${nota}</button>`;
+    }).join("");
+  } else {
+    html = hallados.map((i) => {
+      const o = opciones[i], ruta = sel === el.linea && datos.routes[o.value];
+      return `<button type="button" class="opcion" data-valor="${escapeHtml(o.value)}"${actual(o.value)}>` +
+        (ruta ? insignia(ruta.code, ruta.color, ruta.textColor) : "") + `<span class="txt">${escapeHtml(ruta ? ruta.name : o.text)}</span></button>`;
+    }).join("");
+  }
+  if (!hallados.length) html = '<div class="hint">No hay resultados.</div>';
+  if (sel === el.linea) html += `<button type="button" class="opcion" data-valor="${OTRA}"${actual(OTRA)}><span class="txt">Otra línea (km a mano)</span></button>`;
+  hoja.lista.innerHTML = html;
+}
+
+// Deja a la vista lo ya elegido o, si no, la parada más cercana (origen) o la de origen (destino).
+function centrarHoja() {
+  const fila = hoja.lista.querySelector('[aria-current="true"]')
+    || (hoja.sel === el.destino && hoja.lista.querySelector(`[data-valor="${el.origen.value}"]`))
+    || (hoja.sel === el.origen && hoja.lista.querySelector(".cerca") && hoja.lista.querySelector(".cerca").parentElement);
+  hoja.lista.scrollTop = fila ? fila.offsetTop - hoja.lista.offsetTop - hoja.lista.clientHeight / 3 : 0;
+}
+
+function abrirHoja(sel) {
+  hoja.sel = sel;
+  hoja.movida = false;
+  hoja.titulo.textContent = $("t-" + sel.id).textContent;
+  hoja.buscar.value = "";
+  hoja.buscar.placeholder = sel === el.linea ? "Número o nombre" : "Buscar";
+  hoja.buscar.setAttribute("aria-label", "Buscar en " + hoja.titulo.textContent.toLowerCase());
+  hoja.buscar.hidden = sel.options.length < 10;
+  pintarHoja();
+  if (!hoja.dlg.open) hoja.dlg.showModal();
+  hoja.titulo.focus({ preventScroll: true });
+  centrarHoja();
+  if (posicion && (sel === el.origen || sel === el.destino)) {
+    navigator.geolocation.getCurrentPosition(({ coords }) => {
+      posicion = { lat: coords.latitude, lon: coords.longitude, cuando: Date.now() };
+      if (!hoja.dlg.open || hoja.sel !== sel) return;
+      const y = hoja.lista.scrollTop;
+      pintarHoja();
+      if (hoja.movida) hoja.lista.scrollTop = y; else centrarHoja();
+    }, () => {}, { timeout: 8000, maximumAge: 30000 });
+  }
+}
+
+hoja.lista.addEventListener("click", (ev) => {
+  const fila = ev.target.closest("[data-valor]");
+  if (!fila || fila.disabled) return;
+  hoja.sel.value = fila.dataset.valor;
+  hoja.sel.dispatchEvent(new Event("change"));
+  // Si falta algo por elegir después de este campo, se sigue en la misma hoja.
+  const falta = CAMPOS.slice(CAMPOS.indexOf(hoja.sel.id) + 1).map((id) => el[id]).find((s) => !s.value && !s.disabled);
+  if (falta) abrirHoja(falta); else hoja.dlg.close();
+});
+hoja.buscar.addEventListener("input", () => {
+  hoja.movida = true;
+  pintarHoja();
+  if (hoja.buscar.value.trim()) hoja.lista.scrollTop = 0; else centrarHoja();
+});
+["touchmove", "wheel"].forEach((t) => hoja.lista.addEventListener(t, () => { hoja.movida = true; }, { passive: true }));
+$("hojaCerrar").addEventListener("click", () => hoja.dlg.close());
+hoja.dlg.addEventListener("click", (ev) => { if (ev.target === hoja.dlg) hoja.dlg.close(); });     // toque fuera de la hoja
+document.querySelectorAll("[data-hoja]").forEach((b) => b.addEventListener("click", () => abrirHoja(el[b.dataset.hoja])));
+CAMPOS.forEach((id) => el[id].addEventListener("change", () => pintarCampo(el[id])));
+
 /* ---------- Ciudad: por ubicación o a mano ---------- */
 
 const ZONA_KEY = "trayectos.zona.v1";      // última ciudad usada y si se negó el permiso de ubicación
@@ -240,6 +361,7 @@ function aplicarZona(zona) {
   el.tipoOpciones.querySelectorAll("[data-tipo]").forEach((b) => {
     b.hidden = b.dataset.tipo !== "Otro" && !operadoresDe(b.dataset.tipo).some((c) => !c.otro);
   });
+  pintarHabituales();
   if (!el.tipo.value) return;
   const opciones = operadoresDe(el.tipo.value);
   if (el.ciudad.value && opciones.some((c) => c.nombre === el.ciudad.value)) {
@@ -263,6 +385,7 @@ function ubicar(pedidaPorUsuario) {
   navigator.geolocation.getCurrentPosition(({ coords }) => {
     zonaUi.boton.disabled = false;
     zonaGuardar({ denegada: false });
+    posicion = { lat: coords.latitude, lon: coords.longitude, cuando: Date.now() };
     // Si mientras tanto se eligió ciudad a mano o se empezó el formulario, no se toca nada.
     if (!pedidaPorUsuario && (zonaAMano || el.tipo.value)) return decir("");
     const zona = zonaCercana(coords.latitude, coords.longitude);
@@ -286,11 +409,40 @@ zonaUi.sel.addEventListener("change", () => {
 });
 zonaUi.boton.addEventListener("click", () => ubicar(true));
 
+/* ---------- Trayectos habituales ---------- */
+
+let repetibles = [];
+
+function pintarHabituales() {
+  const disponible = (t) => operadoresDe(t.tipo).some((c) => c.nombre === t.ciudad && c.data);
+  repetibles = habituales(leer().filter(disponible), 6);
+  $("habitualesCaja").hidden = !repetibles.length;
+  $("habituales").innerHTML = repetibles.map((t, i) => `<button type="button" class="habitual" data-repetir="${i}">` +
+    `${insignia(t.lineaCodigo, t.color, t.colorTexto)}<span><span>${escapeHtml(t.origen)}</span><span>→ ${escapeHtml(t.destino)}</span></span></button>`).join("");
+}
+
+// Rellena transporte, línea, sentido y paradas como en un trayecto anterior.
+async function repetir(t) {
+  const poner = (sel, valor) => { sel.value = valor; sel.dispatchEvent(new Event("change")); };
+  poner(el.tipo, t.tipo);
+  el.ciudad.value = t.ciudad;
+  await elegirOperador();
+  if (!datos || el.tipo.value !== t.tipo || el.ciudad.value !== t.ciudad || el.linea.value) return;    // se cambió algo mientras cargaba
+  const sitio = localizarTrayecto(datos, t);
+  if (!sitio) return mostrarError("Ese trayecto ya no aparece en los datos actuales de la línea. Elígelo a mano.");
+  CAMPOS.forEach((id) => poner(el[id], sitio[id]));
+}
+
+$("habituales").addEventListener("click", (ev) => {
+  const boton = ev.target.closest("[data-repetir]");
+  if (boton) repetir(repetibles[boton.dataset.repetir]);
+});
+
 /* ---------- Cronómetro ---------- */
 
 const CRONO_KEY = "trayectos.crono.v1";    // se guarda para que siga aunque iOS cierre la app
 const PASOS = ["espero", "subo", "bajo"];
-const crono = { info: $("cronoInfo"), deshacer: $("cronoDeshacer") };
+const crono = { info: $("cronoInfo"), va: $("cronoVa"), deshacer: $("cronoDeshacer") };
 const cronoLeer = () => { try { return JSON.parse(localStorage.getItem(CRONO_KEY)) || {}; } catch { return {}; } };
 
 function cronoGuardar(marcas) {
@@ -320,8 +472,8 @@ function pintarCrono() {
     const h = Math.floor(s / 3600), dos = (n) => String(n).padStart(2, "0");
     return (h ? h + ":" + dos(Math.floor(s / 60) % 60) : Math.floor(s / 60)) + ":" + dos(s % 60);
   };
-  crono.info.textContent = m.bajo ? "Minutos rellenados" : m.subo ? "En trayecto · " + van(m.subo)
-    : m.espero ? "Esperando · " + van(m.espero) : "Marca cada momento y se rellenan los minutos.";
+  crono.info.textContent = m.bajo ? "Minutos rellenados" : m.subo ? "En trayecto" : m.espero ? "Esperando" : "Marca cada momento";
+  crono.va.textContent = m.bajo ? "" : m.subo ? van(m.subo) : m.espero ? van(m.espero) : "";
   crono.deshacer.hidden = ultimo < 0;
 }
 
@@ -435,7 +587,8 @@ el.form.addEventListener("submit", (ev) => {
   if (cronoLeer().bajo) cronoGuardar({}); else rellenarMinutos();
   render();
   sincronizar();
-  window.scrollTo({ top: document.body.scrollHeight, behavior: "smooth" });
+  avisar("Guardado" + (registro.lineaCodigo ? " · línea " + registro.lineaCodigo : "") + (registro.km === null ? "" : " · " + textoKm(registro.km) + " km"));
+  window.scrollTo({ top: 0, behavior: "smooth" });
 });
 
 /* ---------- Sincronización con Google Sheets ---------- */
@@ -588,32 +741,101 @@ document.addEventListener("visibilitychange", () => { if (!document.hidden) sinc
 
 /* ---------- Historial y resumen ---------- */
 
+const ICONOS_TIPO = {
+  "Autobús": "icons/transport/bus.svg", "Tranvía": "icons/transport/tram.svg",
+  "Metro": "icons/transport/metro.svg", "Tren": "icons/transport/train.svg",
+};
+const SVG_OTRO = '<svg viewBox="0 0 30 30"><circle cx="7" cy="15" r="2.6"/><circle cx="15" cy="15" r="2.6"/><circle cx="23" cy="15" r="2.6"/></svg>';
+
+const iconoTipo = (tipo) => (ICONOS_TIPO[tipo]
+  ? `<img class="trip-icon" src="${ICONOS_TIPO[tipo]}" alt="" aria-hidden="true">`
+  : `<span class="trip-icon trip-icon-otro" aria-hidden="true">${SVG_OTRO}</span>`);
+
+let anioElegido = null;      // «2026», "" (todo) o null: el año actual, o el último con trayectos
+let periodoElegido = null;   // barra seleccionada del gráfico
+const RECIENTES = 10;
+let verTodos = false;
+
+const plural = (n) => n + (n === 1 ? " trayecto" : " trayectos");
+
+function pintarResumen(lista) {
+  const anios = [...new Set(lista.map((t) => t.fecha.slice(0, 4)))].sort().reverse();
+  const actual = hoyLocal().slice(0, 4);
+  if (anioElegido && !anios.includes(anioElegido)) anioElegido = null;
+  const anio = anioElegido !== null ? anioElegido : anios.includes(actual) ? actual : anios[0] || "";
+  $("anios").hidden = !anios.length;
+  $("anios").innerHTML = [...anios, ""].map((a) =>
+    `<button type="button" data-anio="${a}" aria-pressed="${a === anio}">${a || "Todo"}</button>`).join("");
+
+  const r = resumen(lista, anio);
+  $("sViajes").textContent = r.viajes.toLocaleString("es-ES");
+  $("sKm").textContent = textoKm(r.km);
+  $("sTrayecto").textContent = duracion(r.trayecto);
+  $("sEspera").textContent = duracion(r.espera);
+  $("resumenDetalle").hidden = !r.viajes;
+  if (!r.viajes) return;
+
+  // De partida, el mes (o año) en curso; si no tiene trayectos, el último que los tenga.
+  const conViajes = r.periodos.filter((p) => p.viajes);
+  const elegido = r.periodos.find((p) => p.clave === periodoElegido)
+    || conViajes.find((p) => hoyLocal().startsWith(p.clave)) || conViajes[conViajes.length - 1];
+  const mes = (clave, forma) => new Date(clave + "-01T00:00:00").toLocaleDateString("es-ES", { month: forma });
+  const nombre = (clave) => (anio ? mes(clave, "long") : clave);
+  const tope = Math.max(...r.periodos.map((p) => p.viajes));
+  $("graficoTitulo").textContent = anio ? "Trayectos por mes" : "Trayectos por año";
+  $("grafico").innerHTML = r.periodos.map((p) =>
+    `<button type="button" data-periodo="${p.clave}" aria-pressed="${p === elegido}" aria-label="${nombre(p.clave)}: ${plural(p.viajes)}">` +
+    `<span>${p.viajes && (p === elegido || p.viajes === tope) ? p.viajes : ""}${p.viajes ? `<i style="height:${Math.max(3, (p.viajes / tope) * 95)}px"></i>` : ""}</span>` +
+    `${anio ? mes(p.clave, "narrow") : p.clave}</button>`).join("");
+  const titulo = nombre(elegido.clave);
+  $("graficoDetalle").textContent = `${titulo[0].toUpperCase() + titulo.slice(1)}: ${plural(elegido.viajes)}` +
+    (elegido.viajes ? ` · ${textoKm(elegido.km)} km · ${duracion(elegido.trayecto)} en trayecto · ${duracion(elegido.espera)} esperando` : "");
+
+  $("porTipo").innerHTML = r.tipos.map((t) => `<div class="reparto">${iconoTipo(t.tipo)}
+    <p><span>${escapeHtml(t.tipo)}</span><small>${textoKm(t.km)} km · ${duracion(t.trayecto)}</small><span class="barra" style="width:${(t.viajes / r.tipos[0].viajes) * 100}%"></span></p>
+    <b>${t.viajes}</b></div>`).join("");
+  $("porLineaCaja").hidden = !r.lineas.length;
+  $("porLinea").innerHTML = r.lineas.slice(0, 5).map((l) => `<div class="reparto">${insignia(l.codigo, l.color, l.colorTexto)}
+    <p><span>${escapeHtml(l.nombre || l.operador)}</span><small>${textoKm(l.km)} km · espera media ${String(l.esperaMedia).replace(".", ",")} min</small></p>
+    <b>${l.viajes}</b></div>`).join("");
+}
+
+$("anios").addEventListener("click", (ev) => {
+  const boton = ev.target.closest("[data-anio]");
+  if (!boton) return;
+  anioElegido = boton.dataset.anio;
+  periodoElegido = null;
+  pintarResumen(leer());
+  $("anios").querySelector('[aria-pressed="true"]').focus({ preventScroll: true });
+});
+$("grafico").addEventListener("click", (ev) => {
+  const boton = ev.target.closest("[data-periodo]");
+  if (!boton) return;
+  periodoElegido = boton.dataset.periodo;
+  pintarResumen(leer());
+  $("grafico").querySelector('[aria-pressed="true"]').focus({ preventScroll: true });
+});
+
 function render() {
   const lista = leer().sort((a, b) => b.fecha.localeCompare(a.fecha) || String(b.id).localeCompare(String(a.id)));
   pintarEstado(lista);
 
-  const km = lista.reduce((s, t) => s + (t.km || 0), 0);
-  const espera = lista.reduce((s, t) => s + t.espera, 0);
-  $("sViajes").textContent = lista.length;
-  $("sKm").textContent = km.toFixed(1).replace(".", ",");
-  $("sEspera").textContent = espera;
+  pintarResumen(lista);
+  pintarHabituales();
 
   if (!lista.length) {
     el.historial.innerHTML = '<div class="hint">Aún no hay trayectos guardados.</div>';
     return;
   }
-  el.historial.innerHTML = lista.map((t) => {
+  el.historial.innerHTML = (verTodos ? lista : lista.slice(0, RECIENTES)).map((t) => {
     const fecha = new Date(t.fecha + "T00:00:00").toLocaleDateString("es-ES", { day: "numeric", month: "short", year: "numeric" });
     const badge = t.lineaCodigo ? insignia(t.lineaCodigo, t.color, t.colorTexto) : "";
     const ruta = t.origen ? `${escapeHtml(t.origen)} → ${escapeHtml(t.destino)}` : escapeHtml(t.tipo);
     const kmTxt = t.km === null ? "km sin indicar" : (t.aprox ? "≈ " : "") + t.km.toFixed(1).replace(".", ",") + " km";
     const marca = t.sync === true ? ' · <span class="ok">✓ en Sheets</span>'
                 : t.sync === false ? ' · <span class="warn">pendiente</span>' : "";
-    const icono = ICONOS_TIPO[t.tipo]
-      ? `<img class="trip-icon" src="${ICONOS_TIPO[t.tipo]}" alt="" aria-hidden="true">`
-      : `<span class="trip-icon trip-icon-otro" aria-hidden="true">${SVG_OTRO}</span>`;
     return `<div class="trip">
-      ${icono}
+      ${iconoTipo(t.tipo)}
       <div class="trip-body">
         <div class="trip-head"><span class="trip-title">${badge}${escapeHtml(t.ciudad)}</span><span class="trip-date">${fecha}</span></div>
         <div class="trip-sub">${ruta}</div>
@@ -623,16 +845,13 @@ function render() {
         </div>
       </div>
     </div>`;
-  }).join("");
+  }).join("") + (lista.length > RECIENTES && !verTodos
+    ? `<button class="row-button" id="verTodos" type="button">Ver los ${lista.length} trayectos</button>` : "");
 }
 
-const ICONOS_TIPO = {
-  "Autobús": "icons/transport/bus.svg", "Tranvía": "icons/transport/tram.svg",
-  "Metro": "icons/transport/metro.svg", "Tren": "icons/transport/train.svg",
-};
-const SVG_OTRO = '<svg viewBox="0 0 30 30"><circle cx="7" cy="15" r="2.6"/><circle cx="15" cy="15" r="2.6"/><circle cx="23" cy="15" r="2.6"/></svg>';
 
 el.historial.addEventListener("click", (ev) => {
+  if (ev.target.closest("#verTodos")) { verTodos = true; return render(); }
   const boton = ev.target.closest("[data-del]");
   const id = boton && boton.dataset.del;
   if (!id) return;

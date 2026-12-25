@@ -8,6 +8,10 @@ datos solo en tu iPhone (localStorage).
   minutos. Sigue contando aunque se cierre la app.
 - **Ciudad**: con permiso de ubicación se elige sola y solo aparecen sus transportes. También se
   puede elegir a mano. La posición no se guarda ni se envía.
+- **Línea y paradas con buscador**: por número o nombre, sin importar tildes. Las paradas salen
+  dibujadas sobre la línea, con la más cercana señalada y los km hasta cada destino.
+- **Repetir un trayecto**: los más habituales de la ciudad se rellenan con un toque.
+- **Resumen por año**: totales, trayectos por mes, por transporte y líneas más usadas.
 
 ## Publicar en GitHub Pages
 

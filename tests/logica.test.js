@@ -3,6 +3,7 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
 const { calcularKm, etiquetasParadas, etiquetasSentidos, coloresInsignia, aCsv, zonaCercana, minutosCronometro } = require("../logica.js");
+const L = require("../logica.js");
 
 // Paradas separadas ~1,1 km entre sí, salvo A2, que está a unos 11 m de A.
 const datos = {
@@ -161,4 +162,94 @@ test("lo que aún no se ha marcado queda sin minutos", () => {
 
 test("si cambia la hora del móvil hacia atrás no salen minutos negativos", () => {
   assert.deepEqual(minutosCronometro({ espero: hora("08:05:00"), subo: hora("08:00:00") }), { espera: 0, trayecto: null });
+});
+
+/* ---------- Buscador, parada cercana, habituales y resumen ---------- */
+
+test("el buscador ignora tildes, mayúsculas y orden de las palabras", () => {
+  const t = ["Méndez Álvaro", "Atocha", "ÁLVARO MÉNDEZ-Norte"];
+  assert.deepEqual(L.buscar(t, "alvaro mendez"), [0, 2]);
+  assert.deepEqual(L.buscar(t, "  "), [0, 1, 2]);
+  assert.deepEqual(L.buscar(t, "zzz"), []);
+});
+
+test("al buscar línea sale primero el código exacto y luego los que empiezan igual", () => {
+  const t = ["15 · Sol", "151 · Alcobendas", "5 · Sol", "51 · Plaza", "N5 · Noche"];
+  assert.deepEqual(L.buscar(t, "5", true), [2, 3, 0, 1, 4]);
+  assert.deepEqual(L.buscar(t, "5"), [0, 1, 2, 3, 4]);         // las paradas siguen el orden de la línea
+});
+
+const LINEA = {
+  stops: { a: ["Alfa", 40, -3.7], b: ["Beta", 40.01, -3.7], c: ["Ce", 40.02, -3.7], d: ["De", 40.03, -3.7] },
+  routes: {
+    r1: { code: "7", name: "Alfa – De", dirs: {
+      "0": { headsign: "De", stops: [["a", 0], ["b", 1100], ["c", 2200], ["d", 3300]] },
+      "1": { headsign: "Alfa", stops: [["d", 0], ["c", 1100], ["b", 2200], ["a", 3300]] } } },
+    r2: { code: "8", name: "Otra", dirs: { "0": { headsign: "", stops: [["a", 0], ["d", 3300]] } } },
+  },
+};
+
+test("la parada más cercana da su posición y la distancia", () => {
+  const p = L.paradaCercana(LINEA, LINEA.routes.r1.dirs["1"].stops, 40.0105, -3.7);
+  assert.equal(p.i, 2);
+  assert.ok(Math.abs(p.metros - 56) < 2, String(p.metros));
+});
+
+test("un trayecto guardado se localiza en el sentido en el que se puede hacer", () => {
+  const t = { lineaCodigo: "7", lineaNombre: "Alfa – De", origen: "Ce", destino: "Alfa", km: 2.2 };
+  assert.deepEqual(L.localizarTrayecto(LINEA, t), { linea: "r1", sentido: "1", origen: 1, destino: 3 });
+  // Si la línea cambió de nombre al actualizar los datos, vale el código cuando no hay dudas.
+  assert.equal(L.localizarTrayecto(LINEA, { ...t, lineaNombre: "Antiguo" }).linea, "r1");
+  assert.equal(L.localizarTrayecto(LINEA, { ...t, destino: "Suprimida" }), null);
+});
+
+test("entre variantes se localiza la que da los km guardados", () => {
+  const datos = { stops: LINEA.stops, routes: { r: { code: "1", name: "X", dirs: {
+    "0": { stops: [["a", 0], ["b", 5000], ["c", 9000]] }, "0-1": { stops: [["a", 0], ["c", 2200]] } } } } };
+  const t = { lineaCodigo: "1", lineaNombre: "X", origen: "Alfa", destino: "Ce", km: 2.2 };
+  assert.equal(L.localizarTrayecto(datos, t).sentido, "0-1");
+});
+
+const VIAJES = [
+  { fecha: "2025-12-31", tipo: "Metro", ciudad: "Metro", lineaCodigo: "1", lineaNombre: "U", color: "#111111", colorTexto: "#FFFFFF", origen: "A", destino: "B", km: 2, espera: 4, trayecto: 10 },
+  { fecha: "2026-01-05", tipo: "Metro", ciudad: "Metro", lineaCodigo: "1", lineaNombre: "U", color: "#111111", colorTexto: "#FFFFFF", origen: "A", destino: "B", km: 2.1, espera: 2, trayecto: 12 },
+  { fecha: "2026-01-20", tipo: "Autobús", ciudad: "Bus", lineaCodigo: "1", lineaNombre: "V", color: "#222222", colorTexto: "#FFFFFF", origen: "C", destino: "D", km: 5, espera: 9, trayecto: 20 },
+  { fecha: "2026-03-01", tipo: "Metro", ciudad: "Metro", lineaCodigo: "1", lineaNombre: "U", color: "#111111", colorTexto: "#FFFFFF", origen: "B", destino: "A", km: 2.1, espera: 3, trayecto: 11 },
+  { fecha: "2026-03-02", tipo: "Otro", ciudad: "Otro: Barco", lineaCodigo: "", lineaNombre: "", origen: "", destino: "", km: null, espera: 1, trayecto: 5 },
+];
+
+test("los habituales van por número de veces y, a igualdad, el más reciente", () => {
+  const h = L.habituales(VIAJES, 2);
+  assert.deepEqual(h.map((t) => [t.origen, t.destino, t.veces]), [["A", "B", 2], ["B", "A", 1]]);
+  assert.equal(L.habituales(VIAJES, 9).length, 3);              // sin línea ni paradas no se puede repetir
+});
+
+test("el resumen de un año suma solo sus trayectos y los reparte por meses", () => {
+  const r = L.resumen(VIAJES, "2026");
+  assert.deepEqual([r.viajes, r.km, r.espera, r.trayecto, r.sinKm], [4, 9.2, 15, 48, 1]);
+  assert.equal(r.periodos.length, 12);
+  assert.deepEqual(r.periodos.map((p) => p.viajes), [2, 0, 2, 0, 0, 0, 0, 0, 0, 0, 0, 0]);
+  assert.deepEqual([r.periodos[0].km, r.periodos[0].espera], [7.1, 11]);
+});
+
+test("el resumen ordena transportes y líneas, sin mezclar líneas de operadores distintos", () => {
+  const r = L.resumen(VIAJES, "2026");
+  assert.deepEqual(r.tipos.map((t) => [t.tipo, t.viajes]), [["Metro", 2], ["Autobús", 1], ["Otro", 1]]);
+  assert.deepEqual(r.lineas.map((l) => [l.operador, l.codigo, l.viajes, l.km, l.esperaMedia]), [["Metro", "1", 2, 4.2, 2.5], ["Bus", "1", 1, 5, 9]]);
+});
+
+test("el resumen de todo reparte por años, incluidos los que no tienen trayectos", () => {
+  const r = L.resumen([...VIAJES, { ...VIAJES[0], fecha: "2023-05-05" }], "");
+  assert.deepEqual(r.periodos.map((p) => [p.clave, p.viajes]), [["2023", 1], ["2024", 0], ["2025", 1], ["2026", 4]]);
+  assert.deepEqual(L.resumen([], "").periodos, []);
+});
+
+test("los minutos se leen como horas a partir de 60", () => {
+  assert.deepEqual([0, 45, 60, 125, 6000].map(L.duracion), ["0 min", "45 min", "1 h", "2 h 5 min", "100 h"]);
+});
+
+test("un trayecto se reconoce aunque los datos nuevos cambien mayúsculas o tildes", () => {
+  const t = { ...VIAJES[0], lineaCodigo: "7", lineaNombre: "ALFA – DÉ", origen: "ALFA", destino: "Cé", km: 2.2 };
+  assert.deepEqual(L.localizarTrayecto(LINEA, t), { linea: "r1", sentido: "0", origen: 0, destino: 2 });
+  assert.equal(L.habituales([VIAJES[0], { ...VIAJES[0], origen: "á" }], 5).length, 1);
 });

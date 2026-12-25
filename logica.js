@@ -145,6 +145,108 @@ function minutosCronometro({ espero, subo, bajo }) {
   return { espera: minutos(espero, subo), trayecto: minutos(subo, bajo) };
 }
 
+/* ---------- Buscador de los desplegables ---------- */
+
+const normalizar = (s) => String(s).normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+
+// Posiciones de los textos que contienen todas las palabras escritas. Con porCodigo (líneas), sale
+// primero la que tiene ese código y luego las que empiezan por él.
+function buscar(textos, consulta, porCodigo) {
+  const q = normalizar(consulta).trim(), palabras = q.split(/\s+/);
+  const orden = (t) => (t.startsWith(q + " ") ? 0 : t.startsWith(q) ? 1 : 2);
+  const hallados = textos.map((t, i) => [i, normalizar(t)]).filter(([, t]) => palabras.every((p) => t.includes(p)));
+  if (porCodigo && q) hallados.sort((a, b) => orden(a[1]) - orden(b[1]) || a[0] - b[0]);
+  return hallados.map(([i]) => i);
+}
+
+// Parada de la lista más cercana a un punto: { i, metros }.
+function paradaCercana(datos, lista, lat, lon) {
+  let mejor = null;
+  lista.forEach(([id], i) => {
+    const [, la, lo] = datos.stops[id];
+    if (la == null || lo == null) return;
+    const metros = Math.hypot(la - lat, (lo - lon) * Math.cos((lat * Math.PI) / 180)) * 111195;
+    if (!mejor || metros < mejor.metros) mejor = { i, metros };
+  });
+  return mejor;
+}
+
+/* ---------- Trayectos habituales ---------- */
+
+// Los más repetidos y, a igualdad, los más recientes. Solo los que tienen línea y paradas.
+function habituales(lista, max) {
+  const grupos = new Map();
+  for (const t of lista) {
+    if (!t.lineaCodigo || !t.origen || !t.destino) continue;
+    const clave = [t.tipo, t.ciudad, t.lineaCodigo, normalizar(t.origen), normalizar(t.destino)].join("|");
+    const g = grupos.get(clave) || { veces: 0, fecha: "" };
+    grupos.set(clave, { ...(t.fecha >= g.fecha ? t : g), veces: g.veces + 1 });
+  }
+  return [...grupos.values()].sort((a, b) => b.veces - a.veces || b.fecha.localeCompare(a.fecha)).slice(0, max);
+}
+
+// Busca un trayecto guardado en los datos actuales: { linea, sentido, origen, destino } (paradas por
+// posición), o null si ya no existe. Entre variantes, la que más se acerca a los km guardados.
+function localizarTrayecto(datos, t) {
+  const mismas = Object.entries(datos.routes).filter(([, r]) => r.code === t.lineaCodigo);
+  const exactas = mismas.filter(([, r]) => normalizar(r.name) === normalizar(t.lineaNombre));
+  const candidatas = exactas.length ? exactas : mismas.length === 1 ? mismas : [];
+  let mejor = null, minimo = Infinity;
+  for (const [linea, ruta] of candidatas) {
+    for (const [sentido, { stops }] of Object.entries(ruta.dirs)) {
+      const donde = (nombre) => stops.flatMap(([id], i) => (normalizar(datos.stops[id][0]) === normalizar(nombre) ? [i] : []));
+      for (const origen of donde(t.origen)) for (const destino of donde(t.destino)) {
+        const km = calcularKm(datos, stops, origen, destino);
+        const dif = km === null ? Infinity : Math.abs(km - (t.km ?? km));
+        if (dif < minimo) { minimo = dif; mejor = { linea, sentido, origen, destino }; }
+      }
+    }
+  }
+  return mejor;
+}
+
+/* ---------- Resumen ---------- */
+
+const aDecimas = (n) => Math.round(n * 10) / 10;
+
+// Totales de un año («2026») o de todo (""), con el reparto por meses (o por años), transportes y líneas.
+function resumen(lista, anio) {
+  const suyos = lista.filter((t) => !anio || t.fecha.startsWith(anio + "-"));
+  const sumar = (ts) => ({
+    viajes: ts.length,
+    km: aDecimas(ts.reduce((s, t) => s + (t.km || 0), 0)),
+    espera: ts.reduce((s, t) => s + (t.espera || 0), 0),
+    trayecto: ts.reduce((s, t) => s + (t.trayecto || 0), 0),
+  });
+  const agrupar = (ts, clave) => {
+    const g = new Map();
+    ts.forEach((t) => g.set(clave(t), [...(g.get(clave(t)) || []), t]));
+    return [...g.values()].map((v) => [v[v.length - 1], sumar(v)])
+      .sort((a, b) => b[1].viajes - a[1].viajes || b[1].km - a[1].km);
+  };
+
+  let claves = [];
+  if (anio) claves = Array.from({ length: 12 }, (_, m) => `${anio}-${String(m + 1).padStart(2, "0")}`);
+  else if (suyos.length) {
+    const anios = suyos.map((t) => Number(t.fecha.slice(0, 4)));
+    for (let a = Math.min(...anios); a <= Math.max(...anios); a++) claves.push(String(a));
+  }
+  return {
+    ...sumar(suyos),
+    sinKm: suyos.filter((t) => t.km === null || t.km === undefined).length,
+    periodos: claves.map((clave) => ({ clave, ...sumar(suyos.filter((t) => t.fecha.startsWith(clave))) })),
+    tipos: agrupar(suyos, (t) => t.tipo).map(([t, suma]) => ({ tipo: t.tipo, ...suma })),
+    lineas: agrupar(suyos.filter((t) => t.lineaCodigo), (t) => [t.ciudad, t.lineaCodigo, t.lineaNombre].join("|"))
+      .map(([t, suma]) => ({ codigo: t.lineaCodigo, nombre: t.lineaNombre, operador: t.ciudad, color: t.color, colorTexto: t.colorTexto,
+        ...suma, esperaMedia: aDecimas(suma.espera / suma.viajes) })),
+  };
+}
+
+function duracion(min) {
+  const h = Math.floor(min / 60), m = min % 60;
+  return !h ? m + " min" : h + " h" + (m ? ` ${m} min` : "");
+}
+
 /* ---------- CSV ---------- */
 
 // Formato de Excel en español: separador «;» y coma decimal, para que abra en columnas.
@@ -159,4 +261,7 @@ function aCsv(lista) {
   return [cab.join(";"), ...filas].join("\r\n");
 }
 
-if (typeof module !== "undefined") module.exports = { ZONAS, zonaCercana, minutosCronometro, esCircular, calcularKm, etiquetasParadas, etiquetasSentidos, coloresInsignia, aCsv };
+if (typeof module !== "undefined") module.exports = {
+  ZONAS, zonaCercana, minutosCronometro, esCircular, calcularKm, etiquetasParadas, etiquetasSentidos, coloresInsignia,
+  buscar, paradaCercana, habituales, localizarTrayecto, resumen, duracion, aCsv,
+};
