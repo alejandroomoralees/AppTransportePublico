@@ -217,8 +217,40 @@
   .opciones button::after { content: ""; position: absolute; inset: -5px 0; }
   .opciones button[aria-pressed="true"] { background: var(--blue); color: #fff; font-weight: 600; }
   summary small { display: block; font-size: 13px; line-height: 18px; letter-spacing: -0.08px; color: var(--label-2); }
-  #edicion { display: flex; }
-  #edicion > ::before { content: none !important; }
+  #edicion > ::before, #fichaEstado > ::before { content: none !important; }
+
+  /* Qué se apunta: los medios se deslizan en horizontal. El punto avisa de que hay algo a medias */
+  .medios { display: flex; gap: 2px; overflow-x: auto; margin: 0 -16px 14px; padding: 4px 12px; scrollbar-width: none; position: relative; }
+  .medios::-webkit-scrollbar { display: none; }
+  .medios .transport-option { flex: none; width: 72px; position: relative; padding: 8px 0 7px; }
+  .medios .transport-option img { width: 42px; height: 42px; border-radius: 10px; }
+  .medios .transport-name { white-space: nowrap; }
+  .medios:has([aria-pressed="true"]) .transport-option[aria-pressed="false"] img { filter: saturate(.55) opacity(.75); }
+  .punto { position: absolute; top: 4px; right: 12px; width: 12px; height: 12px; border-radius: 50%; background: var(--orange); border: 2px solid var(--bg); }
+
+  /* Formularios del resto de medios */
+  .crono.dos { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .con-ahora { flex: none; display: flex; align-items: center; gap: 12px; }
+  .con-ahora .ghost { min-height: 44px; margin: -6px 0; font-size: 15px; letter-spacing: -0.24px; }
+  .row > label:first-child { flex: 1; min-width: 0; }
+  @media (max-width: 360px) {
+    .con-ahora { gap: 8px; }
+    .con-ahora input[type="time"] { min-width: 76px; padding: 6px 8px; font-size: 15px; }
+    .row > label:first-child { font-size: 15px; }
+  }
+  .unit input:focus-visible, .row input[type="text"]:focus-visible, .stack input:focus-visible { border-radius: 8px; }
+  @media (max-width: 360px) { .opciones { gap: 4px; } .opciones button { min-width: 44px; padding: 5px 9px; } }
+  .opciones button:disabled { opacity: .4; cursor: default; }
+  .cabecera + .habituales { margin-top: 2px; }
+  .habitual small.cerca { flex: none; padding: 2px 9px; border-radius: 999px; font-size: 13px; font-weight: 600; color: var(--blue); background: var(--fill); }
+  .completar { color: var(--label); }
+  .completar span, .completar small { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .completar small { font-size: 13px; line-height: 18px; letter-spacing: -0.08px; color: var(--orange); }
+  .opcion.nueva .txt { color: var(--blue); font-weight: 600; }
+  .filtro { padding-bottom: 12px; }
+  .pasos-atajo { padding: 11px 16px 13px 34px; margin: 0; font-size: 15px; line-height: 20px; letter-spacing: -0.24px; color: var(--label-2); }
+  .pasos-atajo li + li { margin-top: 7px; }
+  .pasos-atajo b { color: var(--label); font-weight: 600; }
 
   /* Trayectos habituales: tarjetas que se deslizan en horizontal */
   .habituales, .anios { display: flex; gap: 10px; overflow-x: auto; margin: 0 -16px; padding: 0 16px 20px; scrollbar-width: none; scroll-padding: 0 16px; scroll-snap-type: x proximity; }
@@ -350,7 +382,7 @@
   .stat { padding: 12px 8px 11px; text-align: center; }
   .stat:nth-child(even) { box-shadow: inset 0.5px 0 0 var(--sep); }
   .group.stats > .stat:nth-child(2)::before { content: none; }
-  .group.stats > .stat:nth-child(4)::before { left: 0; }
+  .group.stats > .stat:nth-child(4)::before, .group.stats > .stat:nth-child(6)::before { left: 0; }
   .stat b { display: block; font: 600 26px/32px var(--rounded); letter-spacing: 0; }
   .stat small { font-size: 13px; color: var(--label-2); letter-spacing: -0.08px; }
   /* Barras: una por mes o por año. La elegida manda en el texto de debajo */
@@ -431,6 +463,10 @@
 <main>
   <h1 id="titulo">Mis trayectos</h1>
 
+  <div class="medios" id="medios" role="group" aria-label="Qué quieres apuntar"></div>
+  <div id="completar" hidden></div>
+  <form id="formMedio" autocomplete="off" novalidate hidden></form>
+
   <form id="form" autocomplete="off">
     <div class="group sync-line" id="edicion" hidden>
       <span>Estás corrigiendo un trayecto guardado</span>
@@ -488,9 +524,9 @@
             <img src="icons/transport/metro.svg" alt="" aria-hidden="true">
             <span class="transport-name">Metro</span>
           </button>
-          <button class="transport-option" type="button" data-tipo="Tren" aria-label="Tren" aria-pressed="false">
+          <button class="transport-option" type="button" data-tipo="Tren" aria-label="Cercanías" aria-pressed="false">
             <img src="icons/transport/train.svg" alt="" aria-hidden="true">
-            <span class="transport-name">Tren</span>
+            <span class="transport-name">Cercanías</span>
           </button>
           <button class="transport-option" type="button" data-tipo="Otro" aria-label="Otro transporte" aria-pressed="false">
             <span class="transport-otro" aria-hidden="true"><svg viewBox="0 0 30 30"><circle cx="7" cy="15" r="2.6"/><circle cx="15" cy="15" r="2.6"/><circle cx="23" cy="15" r="2.6"/></svg></span>
@@ -595,6 +631,8 @@
     <div class="stat"><b id="sKm">0</b><small>km</small></div>
     <div class="stat"><b id="sTrayecto">0 min</b><small>en trayecto</small></div>
     <div class="stat"><b id="sEspera">0 min</b><small>esperando</small></div>
+    <div class="stat" id="cajaGasto" hidden><b id="sGasto">0 €</b><small>gastados</small></div>
+    <div class="stat" id="cajaPasos" hidden><b id="sPasos">0</b><small>pasos</small></div>
   </div>
   <div id="resumenDetalle" hidden>
     <p class="cabecera" id="graficoTitulo">Trayectos por mes</p>
@@ -611,6 +649,7 @@
   </div>
 
   <h2>Historial</h2>
+  <div class="anios filtro" id="filtro" role="group" aria-label="Qué se muestra" hidden></div>
   <div class="group" id="historial"><div class="hint">Aún no hay trayectos guardados.</div></div>
 
   <h2>Google Sheets</h2>
@@ -635,8 +674,11 @@
 
   <div class="group">
     <button class="row-button" id="exportar" type="button">Exportar CSV</button>
-    <button class="row-button danger" id="borrarTodo" type="button">Borrar todos los trayectos</button>
+    <button class="row-button" id="copiaGuardar" type="button">Guardar copia de seguridad</button>
+    <button class="row-button" id="copiaRestaurar" type="button">Restaurar copia o importar listas</button>
+    <button class="row-button danger" id="borrarTodo" type="button">Borrar todo</button>
   </div>
+  <input type="file" id="copiaFichero" accept=".json,application/json" hidden>
 
   <h2>Información</h2>
   <div class="group">
@@ -666,6 +708,9 @@
             Datos tratados en octubre de 2026.</li>
           <li><b>Metro y autobús de Barcelona:</b> origen de los datos: Transports Metropolitans de Barcelona (TMB).
             Datos tratados en octubre de 2026.</li>
+          <li><b>Aeropuertos:</b> <a href="https://github.com/mborsetti/airportsdata" target="_blank" rel="noopener">airportsdata</a>,
+            © Mike Borsetti, licencia MIT. Las distancias de los vuelos son en línea recta. Datos tratados en enero de 2027.</li>
+          <li><b>Iconos de los medios:</b> <a href="https://fonts.google.com/icons" target="_blank" rel="noopener">Material Icons</a> de Google, licencia Apache 2.0.</li>
           <li><b>Autobús urbano de Cádiz:</b> coordenadas de las paradas ©
             <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">colaboradores de OpenStreetMap</a>,
             con licencia ODbL. Datos tratados en diciembre de 2026.</li>
@@ -680,12 +725,13 @@
           cookies, analítica ni publicidad, no tiene cuentas y su autor no recibe ningún dato tuyo.</p>
         <p>Si das permiso de ubicación, se usa solo para saber en qué ciudad estás, mostrar sus transportes y señalar la
           parada de la línea que tienes más cerca. Se calcula en el propio dispositivo: la app no guarda tu posición ni la envía a nadie, solo recuerda la última ciudad.</p>
+        <p>La copia de seguridad es un fichero que se queda donde tú lo guardes. Lleva tus trayectos y tus listas, pero no la URL ni el token de Google.</p>
         <p>Si configuras Google Sheets, los trayectos se envían directamente a la hoja de tu propia cuenta de Google,
           a través de la URL que escribes tú. Ese envío se rige por las condiciones de Google.</p>
         <p>La app está alojada en GitHub Pages. Como cualquier web, GitHub puede registrar la dirección IP de quien
           la abre por motivos de seguridad; consulta su
           <a href="https://docs.github.com/es/site-policy/privacy-policies/github-general-privacy-statement" target="_blank" rel="noopener">declaración de privacidad</a>.</p>
-        <p>Para borrar tus datos usa «Borrar todos los trayectos» o elimina los datos del sitio en los ajustes del navegador.</p>
+        <p>Para borrar tus datos usa «Borrar todo» o elimina los datos del sitio en los ajustes del navegador.</p>
       </div>
     </details>
     <details>
@@ -720,7 +766,37 @@
   <div class="hoja-lista" id="hojaLista"></div>
 </dialog>
 
+<dialog class="hoja" id="elegir" aria-labelledby="elegirTitulo">
+  <div class="hoja-cab">
+    <h2 id="elegirTitulo" tabindex="-1" autofocus></h2>
+    <button class="hoja-cerrar" id="elegirCerrar" type="button" aria-label="Cerrar"><svg viewBox="0 0 14 14" aria-hidden="true"><path d="m2 2 10 10M12 2 2 12"/></svg></button>
+  </div>
+  <input type="search" id="elegirBuscar" autocorrect="off" autocomplete="off" spellcheck="false" enterkeyhint="done">
+  <div class="hoja-lista" id="elegirLista"></div>
+</dialog>
+
+<template id="ayudaAtajo">
+  <div class="group">
+    <details>
+      <summary>Que los pasos se apunten solos</summary>
+      <ol class="pasos-atajo">
+        <li>Abre <b>Atajos</b> en el iPhone y crea un atajo nuevo.</li>
+        <li>Añade <b>Ajustar fecha</b>: resta 1 día a la fecha actual. Detrás, <b>Formatear fecha</b> con el formato personalizado <b>yyyy-MM-dd</b>. Esa es FECHA.</li>
+        <li>Añade <b>Buscar muestras de salud</b>: tipo Pasos, fecha de inicio ayer, agrupar por Día. Detrás, <b>Redondear número</b>. Ese es PASOS.</li>
+        <li>Repite con <b>Distancia a pie y corriendo</b>, en km, redondeada a dos decimales. Detrás, <b>Reemplazar texto</b>: la coma por un punto. Ese es KM.</li>
+        <li>Añade <b>Texto</b>, pega lo que copia el botón de abajo y cambia FECHA (sale dos veces), PASOS y KM por esas variables.</li>
+        <li>Añade <b>Obtener contenido de URL</b> con la URL de tu aplicación web, método POST, cuerpo Archivo y el texto anterior.</li>
+        <li>Pruébalo a mano y mira si aparece la fila en la hoja «A pie». Luego crea una <b>automatización</b> que lo ejecute a diario.</li>
+      </ol>
+      <div class="nota">Elige una hora en la que uses el iPhone: bloqueado no deja leer Salud. Si se ejecuta dos veces, la fila no se repite. El texto lleva tu token: no lo compartas.</div>
+      <button class="row-button" id="copiarAtajo" type="button">Copiar el texto del atajo</button>
+    </details>
+  </div>
+</template>
+
 <script src="logica.js"></script>
+<script src="medios.js"></script>
 <script src="app.js"></script>
+<script src="formularios.js"></script>
 </body>
 </html>

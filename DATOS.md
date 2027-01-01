@@ -18,6 +18,10 @@ ofrecen tal como se publicaron, sin garantía de que sean exactos, completos o a
 | `tmb-barcelona-metro.json`, `tmb-barcelona-bus.json` | Transports Metropolitans de Barcelona (TMB) | Condiciones del [portal de desarrolladores de TMB](https://developer.tmb.cat). Atribución: «Origen de los datos: TMB». | oct. 2026 |
 | `urbano-cadiz.json`, `manual/urbano-cadiz.txt` | © colaboradores de [OpenStreetMap](https://www.openstreetmap.org/copyright) (todas las líneas) y orden de paradas del Ayuntamiento de Cádiz | [ODbL 1.0](https://opendatacommons.org/licenses/odbl/1-0/). Estos ficheros se ofrecen bajo ODbL. | dic. 2026 |
 | `madrid-metro.json` (línea 3), `manual/madrid-metro.txt` | Coordenadas de estaciones tomadas de Wikipedia | Datos de hecho (coordenadas). | sept. 2026 |
+| `aeropuertos.json` | [airportsdata](https://github.com/mborsetti/airportsdata), © Mike Borsetti | Licencia MIT. | ene. 2027 |
+
+Los iconos de los medios (`icons/transport/`: `urbano`, `coche`, `tren`, `autobus`, `avion`, `otros`, `pasos`, `gastos`, `viajes` y
+`abonos`) usan dibujos de [Material Icons](https://fonts.google.com/icons) de Google, con licencia Apache 2.0.
 
 La app muestra estas atribuciones en «Información → Fuentes de los datos» y en la nota del
 final de la página. Si regeneras un fichero, actualiza aquí y en `index.html` la fecha de

@@ -1,7 +1,7 @@
 {
   "name": "Mis trayectos",
   "short_name": "Trayectos",
-  "description": "Registro de trayectos en transporte público",
+  "description": "Registro de todos tus trayectos: urbano, coche, tren, autobús, avión y a pie",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",

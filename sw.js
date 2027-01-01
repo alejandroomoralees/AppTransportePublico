@@ -1,11 +1,13 @@
 // Service worker: cachea la app y los datos para que funcione sin conexion.
 // Al cambiar cualquier archivo, sube el numero de VERSION para forzar la actualizacion.
-const VERSION = "v33";
+const VERSION = "v34";
 const CACHE = "trayectos-" + VERSION;
 const ARCHIVOS = [
-  "./", "index.html", "logica.js", "app.js", "manifest.json",
+  "./", "index.html", "logica.js", "medios.js", "app.js", "formularios.js", "manifest.json",
   "icon-192.png", "icon-512.png", "icons/transport/bus.svg", "icons/transport/tram.svg", "icons/transport/metro.svg", "icons/transport/train.svg",
-  "data/bahia-cadiz.json", "data/trambahia.json", "data/cercanias-cadiz.json", "data/urbano-cadiz.json", "data/madrid-metro.json", "data/cercanias-madrid.json", "data/tmb-barcelona-metro.json", "data/tmb-barcelona-bus.json", "data/rodalies-catalunya.json", "data/interurbanos-madrid.json", "data/urbano-madrid.json", "data/emt-madrid.json", "data/tussam-sevilla.json", "data/metrocentro-sevilla.json", "data/metro-ligero-madrid.json", "data/metro-granada.json",
+  "icons/transport/urbano.svg", "icons/transport/coche.svg", "icons/transport/tren.svg", "icons/transport/autobus.svg", "icons/transport/avion.svg",
+  "icons/transport/otros.svg", "icons/transport/pasos.svg", "icons/transport/gastos.svg", "icons/transport/viajes.svg", "icons/transport/abonos.svg",
+  "data/bahia-cadiz.json", "data/trambahia.json", "data/cercanias-cadiz.json", "data/urbano-cadiz.json", "data/madrid-metro.json", "data/cercanias-madrid.json", "data/tmb-barcelona-metro.json", "data/tmb-barcelona-bus.json", "data/rodalies-catalunya.json", "data/interurbanos-madrid.json", "data/urbano-madrid.json", "data/emt-madrid.json", "data/tussam-sevilla.json", "data/metrocentro-sevilla.json", "data/metro-ligero-madrid.json", "data/metro-granada.json", "data/aeropuertos.json",
 ];
 
 self.addEventListener("install", (e) => {

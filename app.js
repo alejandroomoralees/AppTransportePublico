@@ -553,8 +553,6 @@ el.destino.addEventListener("change", actualizarKm);
 
 /* ---------- Motivo, pago y demás datos ---------- */
 
-const MOTIVOS = ["Clase o máster", "Trabajo", "Amigos y fiesta", "Familia y pareja", "Deporte y karting", "Compras y recados", "Viaje o vacaciones", "Volver a casa"];
-const PAGOS = ["Billete", "Abono", "Puntos", "Gratis", "Lo pagó otro"];
 const OCUPACION = { 1: "vacío", 2: "normal", 3: "lleno" };
 const det = {
   motivo: $("motivo"), viaje: $("viaje"), pago: $("pago"), abono: $("abono"), precio: $("precio"), obs: $("obs"),
@@ -616,8 +614,20 @@ function ponerDetalles(t) {
   ["primero", "sentado", "ocupacion", "transbordo"].forEach((c) => ponerOpcion(c, t[c]));
   Object.keys(det).forEach((c) => { det[c].value = t[c] ?? ""; });
   pagoPropuesto = false;
+  viajePropuesto = false;
+  proponerViaje();
   pintarDetalles();
 }
+
+// Si en esa fecha hay un viaje apuntado, se pone solo.
+let viajePropuesto = false;
+function proponerViaje() {
+  if (editando || (det.viaje.value && !viajePropuesto)) return;
+  det.viaje.value = viajeDeFecha(leerRegistros(), el.fecha.value);
+  viajePropuesto = true;
+}
+det.viaje.addEventListener("input", () => { viajePropuesto = false; });
+el.fecha.addEventListener("change", () => { proponerViaje(); pintarDetalles(); });
 
 // Propone el pago de la última vez con ese operador: con un abono es siempre el mismo.
 let pagoPropuesto = false;   // lo puso la app, no el usuario: se puede cambiar al elegir otro operador
@@ -631,11 +641,9 @@ function recordarPago() {
 }
 det.pago.addEventListener("change", () => { pagoPropuesto = false; });
 
-// Viajes y abonos ya usados, del más reciente al más antiguo, para no escribirlos de dos formas.
-function pintarSugerencias(lista) {
-  [["viajes", "viaje"], ["abonos", "abono"]].forEach(([id, campo]) => {
-    $(id).replaceChildren(...[...new Set(lista.map((t) => t[campo]).filter(Boolean))].map((v) => new Option(v, v)));
-  });
+// Viajes y abonos ya usados, para no escribirlos de dos formas.
+function pintarSugerencias(lista, registros) {
+  ["viajes", "abonos"].forEach((id) => $(id).replaceChildren(...opcionesDe(id, registros, leerListas().listas, lista).map((v) => new Option(v, v))));
 }
 
 /* ---------- Almacenamiento ---------- */
@@ -719,6 +727,7 @@ el.form.addEventListener("submit", (ev) => {
 let zonaAntes = "";          // ciudad que estaba elegida, para dejarla como estaba al terminar
 
 async function editar(t) {
+  if (modo !== "Urbano") cambiarModo("Urbano");
   if (editando) terminarEdicion(); else limpiarFormulario();
   editando = t;
   zonaAntes = zonaUi.sel.value;
@@ -824,11 +833,19 @@ async function llamar(cfg, payload) {
   } finally { clearTimeout(timer); }
 }
 
-function marcarSincronizado(enviado, nombreHoja) {
-  const lista = leer();                                  // se relee: puede haber cambiado durante la espera
-  const t = lista.find((x) => String(x.id) === String(enviado.id));
+function marcarSincronizado({ x: enviado, hoja, leer: releer, escribir: guardarLista }) {
+  const lista = releer();                                // se relee: puede haber cambiado durante la espera
+  const t = lista.find((y) => String(y.id) === String(enviado.id));
   // Si se corrigió mientras se enviaba, sigue pendiente para mandar la corrección.
-  if (t && t.version === enviado.version) { t.sync = true; t.hoja = nombreHoja; escribir(lista); }
+  if (t && t.version === enviado.version) { t.sync = true; t.hoja = hoja; guardarLista(lista); }
+}
+
+// Todo lo que falta por enviar, con sus columnas: los trayectos urbanos y el resto de medios.
+function pendientesDeEnviar() {
+  return [
+    ...leer().filter((x) => x.sync === false).map((x) => ({ x, hoja: "Urbano", campos: camposUrbano(x), leer, escribir })),
+    ...leerRegistros().filter((x) => x.sync === false).map((x) => ({ x, hoja: x.hoja, campos: camposRegistro(x), leer: leerRegistros, escribir: escribirRegistros })),
+  ];
 }
 
 // Con el script antiguo los datos nuevos se perderían sin avisar: se espera a que esté actualizado.
@@ -851,12 +868,12 @@ async function sincronizar() {
   pintarEstado();
   try {
     const cfg = cfgLeer();
-    const pendientes = leer().filter((t) => t.sync === false);
+    const pendientes = pendientesDeEnviar();
     if (pendientes.length) await comprobarScript(cfg);
-    for (const t of pendientes) {
+    for (const p of pendientes) {
       try {
-        await llamar(cfg, { accion: "guardar", hoja: "Urbano", id: String(t.id), campos: camposUrbano(t) });
-        marcarSincronizado(t, "Urbano");
+        await llamar(cfg, { accion: "guardar", hoja: p.hoja, id: String(p.x.id), campos: p.campos });
+        marcarSincronizado(p);
       } catch (e) {
         // Fallos de conexión o de configuración afectan a todos: se para y se reintenta luego.
         // Si Google rechaza solo este trayecto, se sigue con los demás para no bloquear la cola.
@@ -875,16 +892,15 @@ async function sincronizar() {
   if (repetirSync) sincronizar();
 }
 
-function pintarEstado(lista) {
-  const l = lista || leer();
+function pintarEstado() {
   if (!configurado() && !ui.ajustes.dataset.abiertoAuto) {
     ui.ajustes.open = true;
     ui.ajustes.dataset.abiertoAuto = "1";   // solo lo forzamos una vez; si el usuario lo cierra, se respeta
   }
-  const pend = l.filter((t) => t.sync === false).length;
+  const pend = [...leer(), ...leerRegistros()].filter((t) => t.sync === false).length;
   let txt, cls = "";
   if (!configurado()) {
-    txt = pend ? `Sin configurar · ${pend} trayecto(s) esperando` : "Sin configurar: los trayectos solo se guardan en este iPhone.";
+    txt = pend ? `Sin configurar · ${pend} sin enviar` : "Sin configurar: los trayectos solo se guardan en este iPhone.";
   } else if (sincronizando) {
     txt = "Sincronizando…";
   } else if (ultimoError) {
@@ -933,8 +949,11 @@ document.addEventListener("visibilitychange", () => { if (!document.hidden) sinc
 
 const ICONOS_TIPO = {
   "Autobús": "icons/transport/bus.svg", "Tranvía": "icons/transport/tram.svg",
-  "Metro": "icons/transport/metro.svg", "Tren": "icons/transport/train.svg",
+  "Metro": "icons/transport/metro.svg", "Cercanías": "icons/transport/train.svg",
+  ...Object.fromEntries(Object.entries(MEDIOS).map(([hoja, m]) => [NOMBRE_RESUMEN[hoja] || hoja, ICONO_MEDIO(m.icono)])),
 };
+// En el formulario urbano las Cercanías se guardan como «Tren»; aquí se separan de la larga distancia.
+const nombreUrbano = (tipo) => (tipo === "Tren" ? "Cercanías" : tipo);
 const SVG_OTRO = '<svg viewBox="0 0 30 30"><circle cx="7" cy="15" r="2.6"/><circle cx="15" cy="15" r="2.6"/><circle cx="23" cy="15" r="2.6"/></svg>';
 
 const iconoTipo = (tipo) => (ICONOS_TIPO[tipo]
@@ -948,8 +967,10 @@ let verTodos = false;
 
 const plural = (n) => n + (n === 1 ? " trayecto" : " trayectos");
 
-function pintarResumen(lista) {
-  const anios = [...new Set(lista.map((t) => t.fecha.slice(0, 4)))].sort().reverse();
+function pintarResumen() {
+  const urbanos = leer(), registros = leerRegistros();
+  const lista = [...urbanos.map((t) => ({ ...t, tipo: nombreUrbano(t.tipo) })), ...registros.filter((r) => TRAYECTOS.includes(r.hoja)).map(comoTrayecto)];
+  const anios = [...new Set([...lista.map((t) => t.fecha), ...registros.map(fechaDe)].map((f) => f.slice(0, 4)))].sort().reverse();
   const actual = hoyLocal().slice(0, 4);
   if (anioElegido && !anios.includes(anioElegido)) anioElegido = null;
   const anio = anioElegido !== null ? anioElegido : anios.includes(actual) ? actual : anios[0] || "";
@@ -962,6 +983,10 @@ function pintarResumen(lista) {
   $("sKm").textContent = textoKm(r.km);
   $("sTrayecto").textContent = duracion(r.trayecto);
   $("sEspera").textContent = duracion(r.espera);
+  const { gasto, pasos } = extras(registros, urbanos, anio);
+  $("cajaGasto").hidden = $("cajaPasos").hidden = !gasto && !pasos;
+  $("sGasto").textContent = euros(gasto);
+  $("sPasos").textContent = pasos.toLocaleString("es-ES");
   $("resumenDetalle").hidden = !r.viajes;
   if (!r.viajes) return;
 
@@ -982,7 +1007,7 @@ function pintarResumen(lista) {
     (elegido.viajes ? ` · ${textoKm(elegido.km)} km · ${duracion(elegido.trayecto)} en trayecto · ${duracion(elegido.espera)} esperando` : "");
 
   $("porTipo").innerHTML = r.tipos.map((t) => `<div class="reparto">${iconoTipo(t.tipo)}
-    <p><span>${escapeHtml(t.tipo)}</span><small>${textoKm(t.km)} km · ${duracion(t.trayecto)}</small><span class="barra" style="width:${(t.viajes / r.tipos[0].viajes) * 100}%"></span></p>
+    <p><span>${escapeHtml(t.tipo)}</span><small>${[t.km && textoKm(t.km) + " km", t.trayecto && duracion(t.trayecto)].filter(Boolean).join(" · ")}</small><span class="barra" style="width:${(t.viajes / r.tipos[0].viajes) * 100}%"></span></p>
     <b>${t.viajes}</b></div>`).join("");
   $("porLineaCaja").hidden = !r.lineas.length;
   $("porLinea").innerHTML = r.lineas.slice(0, 5).map((l) => `<div class="reparto">${insignia(l.codigo, l.color, l.colorTexto)}
@@ -995,86 +1020,121 @@ $("anios").addEventListener("click", (ev) => {
   if (!boton) return;
   anioElegido = boton.dataset.anio;
   periodoElegido = null;
-  pintarResumen(leer());
+  pintarResumen();
   $("anios").querySelector('[aria-pressed="true"]').focus({ preventScroll: true });
 });
 $("grafico").addEventListener("click", (ev) => {
   const boton = ev.target.closest("[data-periodo]");
   if (!boton) return;
   periodoElegido = boton.dataset.periodo;
-  pintarResumen(leer());
+  pintarResumen();
   $("grafico").querySelector('[aria-pressed="true"]').focus({ preventScroll: true });
 });
 
-function render() {
-  const lista = leer().sort((a, b) => b.fecha.localeCompare(a.fecha) || String(b.id).localeCompare(String(a.id)));
-  pintarEstado(lista);
+let filtroHistorial = "todo";      // «modo»: solo el medio que está elegido arriba
 
-  pintarResumen(lista);
-  pintarHabituales();
-  pintarSugerencias(lista);
-
-  if (!lista.length) {
-    el.historial.innerHTML = '<div class="hint">Aún no hay trayectos guardados.</div>';
-    return;
-  }
-  el.historial.innerHTML = (verTodos ? lista : lista.slice(0, RECIENTES)).map((t) => {
-    const fecha = new Date(t.fecha + "T00:00:00").toLocaleDateString("es-ES", { day: "numeric", month: "short", year: "numeric" });
-    const badge = t.lineaCodigo ? insignia(t.lineaCodigo, t.color, t.colorTexto) : "";
-    const ruta = t.origen ? `${escapeHtml(t.origen)} → ${escapeHtml(t.destino)}` : escapeHtml(t.tipo);
-    const min = (n) => (n === null || n === undefined ? "sin apuntar" : n + " min");
-    const kmTxt = t.km === null ? "km sin indicar" : (t.aprox ? "≈ " : "") + t.km.toFixed(1).replace(".", ",") + " km";
-    const marca = t.sync === true ? ' · <span class="ok">✓ en Sheets</span>'
-                : t.sync === false ? ' · <span class="warn">pendiente</span>' : "";
-    return `<div class="trip">
-      ${iconoTipo(t.tipo)}
+function filaHistorial({ icono, titulo, fecha, ruta, detalle, sync, editar: accion, id }) {
+  const marca = sync === true ? ' · <span class="ok">✓ en Sheets</span>' : sync === false ? ' · <span class="warn">pendiente</span>' : "";
+  return `<div class="trip">
+      ${icono}
       <div class="trip-body">
-        <div class="trip-head"><span class="trip-title">${badge}${escapeHtml(t.ciudad)}</span><span class="trip-date">${fecha}${t.hora ? ", " + escapeHtml(t.hora) : ""}</span></div>
-        <div class="trip-sub">${ruta}</div>
+        <div class="trip-head"><span class="trip-title">${titulo}</span><span class="trip-date">${fecha}</span></div>
+        ${ruta ? `<div class="trip-sub">${ruta}</div>` : ""}
         <div class="trip-foot">
-          <span class="trip-sub">${kmTxt} · espera ${min(t.espera)} · trayecto ${min(t.trayecto)}${t.motivo ? " · " + escapeHtml(t.motivo) : ""}${marca}</span>
+          <span class="trip-sub">${detalle}${marca}</span>
           <span class="trip-acciones">
-            <button class="trip-del trip-edit" data-editar="${escapeHtml(t.id)}" type="button" aria-label="Corregir este trayecto">Editar</button>
-            <button class="trip-del" data-del="${escapeHtml(t.id)}" type="button" aria-label="Eliminar este trayecto">Eliminar</button>
+            <button class="trip-del trip-edit" data-${accion}="${escapeHtml(id)}" type="button" aria-label="Corregir">Editar</button>
+            <button class="trip-del" data-del="${escapeHtml(id)}" type="button" aria-label="Eliminar">Eliminar</button>
           </span>
         </div>
       </div>
     </div>`;
-  }).join("") + (lista.length > RECIENTES && !verTodos
-    ? `<button class="row-button" id="verTodos" type="button">Ver los ${lista.length} trayectos</button>` : "");
 }
 
+const fechaLarga = (f) => new Date(f + "T00:00:00").toLocaleDateString("es-ES", { day: "numeric", month: "short", year: "numeric" });
+
+function filaUrbana(t) {
+  const min = (n) => (n === null || n === undefined ? "sin apuntar" : n + " min");
+  const km = t.km === null ? "km sin indicar" : (t.aprox ? "≈ " : "") + t.km.toFixed(1).replace(".", ",") + " km";
+  return filaHistorial({
+    icono: iconoTipo(nombreUrbano(t.tipo)), id: t.id, sync: t.sync, editar: "editar",
+    titulo: (t.lineaCodigo ? insignia(t.lineaCodigo, t.color, t.colorTexto) : "") + escapeHtml(t.ciudad),
+    fecha: fechaLarga(t.fecha) + (t.hora ? ", " + escapeHtml(t.hora) : ""),
+    ruta: t.origen ? `${escapeHtml(t.origen)} → ${escapeHtml(t.destino)}` : escapeHtml(nombreUrbano(t.tipo)),
+    detalle: `${km} · espera ${min(t.espera)} · trayecto ${min(t.trayecto)}${t.motivo ? " · " + escapeHtml(t.motivo) : ""}`,
+  });
+}
+
+function filaRegistro(r, registros, urbanos) {
+  const t = describir(r, r.hoja === "Abonos" ? usosAbono(r, registros, urbanos) : 0), falta = queFalta(r.hoja, r.datos);
+  const hora = r.datos["Hora de salida"] || r.datos["Salida real"] || r.datos["Salida prevista"] || r.datos["Hora de pushback"] || r.datos["Salida programada"];
+  return filaHistorial({
+    icono: `<img class="trip-icon" src="${ICONO_MEDIO(MEDIOS[r.hoja].icono)}" alt="" aria-hidden="true">`, id: r.id, sync: r.sync, editar: "registro",
+    titulo: escapeHtml(t.titulo), fecha: fechaLarga(fechaDe(r)) + (hora ? ", " + hora : ""), ruta: escapeHtml(t.ruta || ""),
+    detalle: escapeHtml(t.detalle.join(" · ")) + (falta.length ? `${t.detalle.length ? " · " : ""}<span class="warn">falta ${escapeHtml(falta.join(", "))}</span>` : ""),
+  });
+}
+
+function render() {
+  const urbanos = leer(), registros = leerRegistros();
+  pintarEstado();
+  pintarResumen();
+  pintarHabituales();
+  pintarSugerencias(urbanos, registros);
+  pintarCompletar();
+
+  const nombre = modo === "Urbano" ? "Urbano" : MEDIOS[modo].nombre;
+  const ver = filtroHistorial === "modo" ? modo : "";
+  $("filtro").hidden = !registros.length;
+  $("filtro").innerHTML = [["todo", "Trayectos"], ["modo", "Solo " + nombre.toLowerCase()]].map(([v, t]) => `<button type="button" data-filtro="${v}" aria-pressed="${v === filtroHistorial}">${t}</button>`).join("");
+
+  // En «Trayectos» no salen los pasos, viajes, abonos ni gastos: cada uno tiene su lista al elegirlo arriba.
+  const filas = [
+    ...(ver && ver !== "Urbano" ? [] : urbanos.map((t) => ({ fecha: t.fecha, id: String(t.id), pinta: () => filaUrbana(t) }))),
+    ...registros.filter((r) => (ver ? r.hoja === ver : TRAYECTOS.includes(r.hoja))).map((r) => ({ fecha: fechaDe(r), id: String(r.id), pinta: () => filaRegistro(r, registros, urbanos) })),
+  ].sort((a, b) => b.fecha.localeCompare(a.fecha) || b.id.localeCompare(a.id));
+  if (!filas.length) {
+    el.historial.innerHTML = '<div class="hint">Aún no hay nada guardado.</div>';
+    return;
+  }
+  el.historial.innerHTML = (verTodos ? filas : filas.slice(0, RECIENTES)).map((f) => f.pinta()).join("") + (filas.length > RECIENTES && !verTodos
+    ? `<button class="row-button" id="verTodos" type="button">Ver los ${filas.length}</button>` : "");
+}
+
+$("filtro").addEventListener("click", (ev) => {
+  const b = ev.target.closest("[data-filtro]");
+  if (b) { filtroHistorial = b.dataset.filtro; render(); }
+});
 
 el.historial.addEventListener("click", (ev) => {
   if (ev.target.closest("#verTodos")) { verTodos = true; return render(); }
   const corregir = ev.target.closest("[data-editar]");
   if (corregir) return editar(leer().find((t) => String(t.id) === corregir.dataset.editar));
+  const registro = ev.target.closest("[data-registro]");
+  if (registro) return editarRegistro(leerRegistros().find((r) => String(r.id) === registro.dataset.registro));
   const boton = ev.target.closest("[data-del]");
   const id = boton && boton.dataset.del;
-  if (!id) return;
-  if (confirm("¿Eliminar este trayecto?")) {
-    if (editando && String(editando.id) === id) terminarEdicion();
-    escribir(leer().filter((t) => String(t.id) !== id));
-    render();
-  }
+  if (!id || !confirm("¿Eliminarlo de la app? En la hoja de Google no se borra.")) return;
+  if (editando && String(editando.id) === id) terminarEdicion();
+  escribir(leer().filter((t) => String(t.id) !== id));
+  escribirRegistros(leerRegistros().filter((r) => String(r.id) !== id));
+  if (ficha && ficha.id === id) cerrarFicha(); else olvidarCorreccion(id);
+  pintarMedios();
+  render();
 });
 
 $("borrarTodo").addEventListener("click", () => {
-  if (leer().length && confirm("¿Borrar TODOS los trayectos? No se puede deshacer.")) {
-    if (editando) terminarEdicion();
-    escribir([]); render();
-  }
+  if (!(leer().length + leerRegistros().length) || !confirm("¿Borrar TODO lo guardado en la app? No se puede deshacer.")) return;
+  if (editando) terminarEdicion();
+  escribir([]); escribirRegistros([]);
+  localStorage.removeItem(BORRADOR_KEY);
+  cambiarModo("Urbano");
 });
 
 $("exportar").addEventListener("click", () => {
-  const lista = leer();
-  if (!lista.length) return alert("No hay trayectos que exportar.");
-  const blob = new Blob(["\ufeff" + aCsv(lista)], { type: "text/csv;charset=utf-8" });
-  const a = document.createElement("a");
-  a.href = URL.createObjectURL(blob);
-  a.download = "trayectos.csv";
-  a.click();
-  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+  const csv = modo === "Urbano" ? leer().length && aCsv(leer()) : leerRegistros().some((r) => r.hoja === modo) && aCsvRegistros(modo, leerRegistros());
+  if (!csv) return alert("No hay nada que exportar.");
+  descargar("\ufeff" + csv, modo === "Urbano" ? "trayectos.csv" : `${normalizar(modo).replace(/ /g, "-")}.csv`, "text/csv;charset=utf-8");
 });
 
 /* ---------- Interfaz ---------- */
@@ -1103,15 +1163,18 @@ function actualizarFecha() {
 }
 document.addEventListener("visibilitychange", () => { if (!document.hidden) { actualizarFecha(); pintarCrono(); } });
 window.addEventListener("pageshow", actualizarFecha);
-migrar();
-pintarCrono();
-rellenarMinutos();
-Object.keys(ZONAS).forEach((z) => zonaUi.sel.append(new Option(z, z)));
-aplicarZona(ZONAS[zonaLeer().zona] ? zonaLeer().zona : "");
-if (!zonaLeer().denegada) ubicar(false);      // con el permiso denegado no se insiste: queda el botón
-{ const c = cfgLeer(); ui.url.value = c.url || ""; ui.token.value = c.token || ""; }
-render();
-sincronizar();
+// La llama formularios.js, que carga después y es quien termina de preparar la pantalla.
+function arrancar() {
+  migrar();
+  pintarCrono();
+  rellenarMinutos();
+  Object.keys(ZONAS).forEach((z) => zonaUi.sel.append(new Option(z, z)));
+  aplicarZona(ZONAS[zonaLeer().zona] ? zonaLeer().zona : "");
+  if (!zonaLeer().denegada) ubicar(false);      // con el permiso denegado no se insiste: queda el botón
+  { const c = cfgLeer(); ui.url.value = c.url || ""; ui.token.value = c.token || ""; }
+  proponerViaje();
+  sincronizar();
+}
 
 if ("serviceWorker" in navigator) {
   navigator.serviceWorker.register("sw.js").catch(() => {});
