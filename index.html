@@ -207,6 +207,19 @@
   /* Título pequeño de una sección, como en Ajustes */
   .cabecera { margin: 0 16px 7px; font-size: 13px; line-height: 18px; letter-spacing: -0.08px; color: var(--label-2); }
 
+  /* Hora: misma píldora que la fecha */
+  .row input[type="time"] { flex: none; min-width: 92px; text-align: center; padding: 6px 12px; border-radius: 999px; background: var(--fill); min-height: 34px; line-height: 22px; }
+  .row input[type="time"]::-webkit-date-and-time-value { text-align: center; min-width: 48px; min-height: 22px; }
+
+  /* Respuestas cortas: se tocan para marcar y otra vez para quitar. Sin marcar es «no lo sé» */
+  .opciones { display: flex; gap: 6px; }
+  .opciones button { position: relative; min-width: 52px; min-height: 34px; padding: 5px 13px; border: 0; border-radius: 999px; background: var(--fill); color: var(--label); font-size: 15px; letter-spacing: -0.24px; touch-action: manipulation; }
+  .opciones button::after { content: ""; position: absolute; inset: -5px 0; }
+  .opciones button[aria-pressed="true"] { background: var(--blue); color: #fff; font-weight: 600; }
+  summary small { display: block; font-size: 13px; line-height: 18px; letter-spacing: -0.08px; color: var(--label-2); }
+  #edicion { display: flex; }
+  #edicion > ::before { content: none !important; }
+
   /* Trayectos habituales: tarjetas que se deslizan en horizontal */
   .habituales, .anios { display: flex; gap: 10px; overflow-x: auto; margin: 0 -16px; padding: 0 16px 20px; scrollbar-width: none; scroll-padding: 0 16px; scroll-snap-type: x proximity; }
   .habituales::-webkit-scrollbar, .anios::-webkit-scrollbar { display: none; }
@@ -369,6 +382,10 @@
   .trip-foot { display: flex; justify-content: space-between; align-items: flex-end; gap: 8px; }
   .trip-del { flex: none; border: 0; background: none; color: var(--red); font-size: 15px; letter-spacing: -0.24px; padding: 2px 0 0 8px; }
   .trip-del:active { opacity: .4; }
+  .trip-foot { flex-wrap: wrap; gap: 0 8px; }
+  .trip-foot > .trip-sub { flex: 1 1 100%; }
+  .trip-acciones { display: flex; gap: 12px; margin-left: auto; }
+  .trip-edit { color: var(--blue); }
   .badge {
     display: inline-block; min-width: 30px; padding: 1px 7px; margin-right: 6px; border-radius: 7px;
     font: 700 13px/18px var(--rounded); letter-spacing: 0; text-align: center; vertical-align: 1px; color: #fff;
@@ -415,6 +432,10 @@
   <h1 id="titulo">Mis trayectos</h1>
 
   <form id="form" autocomplete="off">
+    <div class="group sync-line" id="edicion" hidden>
+      <span>Estás corrigiendo un trayecto guardado</span>
+      <button class="ghost" id="cancelarEdicion" type="button">Cancelar</button>
+    </div>
     <div class="group">
       <div class="crono-info"><span id="cronoInfo"></span><b id="cronoVa" role="timer" aria-live="off"></b><button class="ghost" id="cronoDeshacer" type="button" hidden>Deshacer</button></div>
       <div class="crono" role="group" aria-label="Cronómetro">
@@ -424,12 +445,14 @@
       </div>
       <div class="minutos">
         <label class="row"><span>Espera</span>
-          <span class="unit"><input type="number" id="espera" inputmode="numeric" min="0" step="1" placeholder="0" required><small>min</small></span>
+          <span class="unit"><input type="number" id="espera" inputmode="numeric" min="0" step="1" placeholder="–"><small>min</small></span>
         </label>
         <label class="row"><span>Trayecto</span>
-          <span class="unit"><input type="number" id="trayecto" inputmode="numeric" min="0" step="1" placeholder="0" required><small>min</small></span>
+          <span class="unit"><input type="number" id="trayecto" inputmode="numeric" min="0" step="1" placeholder="–"><small>min</small></span>
         </label>
       </div>
+      <label class="row"><span>Hora en la parada</span><input type="time" id="hora"></label>
+      <div class="nota">Si no esperaste, pon 0. Si no lo sabes, déjalo vacío.</div>
     </div>
 
     <div id="habitualesCaja" hidden>
@@ -510,9 +533,18 @@
         <select id="destino" hidden disabled><option value="">—</option></select>
       </div>
 
-      <label class="row" id="wrapKmManual" hidden><span>Distancia</span>
-        <span class="unit"><input type="number" id="kmManual" inputmode="decimal" min="0" step="0.1" placeholder="0,0"><small>km</small></span>
+      <label class="stack" id="wrapOrigenMano" hidden><span>Parada de origen</span>
+        <input type="text" id="origenMano" placeholder="Nombre de la parada" spellcheck="false">
       </label>
+      <label class="stack" id="wrapDestinoMano" hidden><span>Parada de destino</span>
+        <input type="text" id="destinoMano" placeholder="Nombre de la parada" spellcheck="false">
+      </label>
+      <label class="row" id="wrapKmManual" hidden><span>Distancia</span>
+        <span class="unit"><input type="number" id="kmManual" inputmode="decimal" min="0" step="0.1" placeholder="–"><small>km</small></span>
+      </label>
+      <div class="row" id="wrapKmOjo" hidden><span>¿Km a ojo?</span>
+        <div class="opciones" data-opciones="kmOjo" role="group" aria-label="¿Km a ojo?"><button type="button" data-v="Sí">Sí</button><button type="button" data-v="No">No</button></div>
+      </div>
 
       <div class="result" id="resultado" hidden>
         <div class="result-main"><div class="ruta" id="kmRuta"></div><b id="kmTexto">—</b></div>
@@ -520,6 +552,39 @@
       </div>
     </div>
     <div class="error" id="error" role="alert" hidden></div>
+
+    <div class="group">
+      <label class="stack"><span>Motivo</span>
+        <select id="motivo"><option value="">Sin indicar</option></select>
+      </label>
+      <div class="row"><span>¿El primero que pasó?</span>
+        <div class="opciones" data-opciones="primero" role="group" aria-label="¿El primero que pasó?"><button type="button" data-v="Sí">Sí</button><button type="button" data-v="No">No</button></div>
+      </div>
+      <details id="mas">
+        <summary><span>Más datos<small id="masResumen"></small></span></summary>
+        <label class="row"><span>Viaje o escapada</span><input type="text" id="viaje" list="viajes" placeholder="Ninguno"></label>
+        <div class="row"><span>¿Sentado?</span>
+          <div class="opciones" data-opciones="sentado" role="group" aria-label="¿Sentado?"><button type="button" data-v="Sí">Sí</button><button type="button" data-v="No">No</button></div>
+        </div>
+        <div class="row"><span>Ocupación</span>
+          <div class="opciones" data-opciones="ocupacion" role="group" aria-label="Ocupación"><button type="button" data-v="1">Vacío</button><button type="button" data-v="2">Normal</button><button type="button" data-v="3">Lleno</button></div>
+        </div>
+        <div class="row"><span>¿Haces transbordo?</span>
+          <div class="opciones" data-opciones="transbordo" role="group" aria-label="¿Haces transbordo?"><button type="button" data-v="Sí">Sí</button><button type="button" data-v="No">No</button></div>
+        </div>
+        <label class="row" id="wrapTransbordoLinea" hidden><span>¿A qué línea?</span><input type="text" id="transbordoLinea" placeholder="Ej. 10" autocapitalize="off" spellcheck="false"></label>
+        <label class="stack"><span>Pago</span>
+          <select id="pago"><option value="">Sin indicar</option></select>
+        </label>
+        <label class="row" id="wrapAbono" hidden><span>¿Qué abono?</span><input type="text" id="abono" list="abonos" placeholder="Nombre"></label>
+        <label class="row" id="wrapPrecio" hidden><span>Precio</span>
+          <span class="unit"><input type="number" id="precio" inputmode="decimal" min="0" step="0.01" placeholder="–"><small>€</small></span>
+        </label>
+        <label class="stack"><span>Observaciones</span><input type="text" id="obs"></label>
+      </details>
+      <datalist id="viajes"></datalist>
+      <datalist id="abonos"></datalist>
+    </div>
 
   </form>
 
@@ -643,7 +708,7 @@
 
 <div class="dock">
   <div class="aviso" id="aviso" role="status"></div>
-  <button class="primary" id="guardar" form="form" type="submit"><span>Guardar trayecto</span><span class="primary-km" id="guardarKm" hidden></span></button>
+  <button class="primary" id="guardar" form="form" type="submit"><span id="guardarTxt">Guardar trayecto</span><span class="primary-km" id="guardarKm" hidden></span></button>
 </div>
 
 <dialog class="hoja" id="hoja" aria-labelledby="hojaTitulo">

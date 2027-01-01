@@ -120,13 +120,55 @@ test("una línea sin color tiene una insignia visible", () => {
 
 /* ---------- CSV ---------- */
 
-test("el CSV usa «;», coma decimal y marca los km aproximados", () => {
-  const base = { fecha: "2026-12-10", tipo: "Autobús", ciudad: "Cádiz", lineaCodigo: "1", origen: "A", destino: 'B "sur"', espera: 3, trayecto: 12 };
-  const [cab, f1, f2, f3] = aCsv([{ ...base, km: 4.5, aprox: true }, { ...base, km: 2, aprox: false }, { ...base, km: null }]).split("\r\n");
-  assert.equal(cab, "fecha;tipo;ciudad;linea;origen;destino;km;espera_min;trayecto_min;km_aprox");
-  assert.equal(f1, '"2026-12-10";"Autobús";"Cádiz";"1";"A";"B ""sur""";"4,5";"3";"12";"sí"');
-  assert.match(f2, /;"2";"3";"12";"no"$/);
-  assert.match(f3, /;"";"3";"12";""$/);
+test("el CSV lleva las columnas de la hoja, con «;» y coma decimal", () => {
+  const t = { fecha: "2027-01-10", tipo: "Autobús", ciudad: "Cádiz", lineaCodigo: "1", origen: "A", destino: 'B "sur"', espera: 0, trayecto: null, km: 4.5, aprox: true };
+  const [cab, f1] = aCsv([t]).split("\r\n").map((l) => l.split(";"));
+  const dato = (columna) => f1[cab.indexOf(columna)];
+  assert.deepEqual(cab, L.camposUrbano({}).map(([c]) => c));
+  assert.equal(f1.length, cab.length);
+  assert.equal(dato("Distancia (km)"), '"4,5"');
+  assert.equal(dato("Parada de llegada"), '"B ""sur"""');
+  assert.equal(dato("¿Km estimados?"), '"Sí"');
+});
+
+/* ---------- Columnas de la hoja «Urbano» ---------- */
+
+const columnasDe = (t) => Object.fromEntries(L.camposUrbano(t).map(([c, v]) => [c, v]));
+
+test("las columnas siguen el orden de la plantilla de Excel", () => {
+  assert.deepEqual(L.camposUrbano({}).map(([c]) => c), [
+    "Fecha", "Tiempo de espera (min)", "Duración (min)", "Tipo", "Empresa", "Parada de salida", "Línea", "¿Transbordo?",
+    "¿A qué línea?", "Parada de llegada", "Distancia (km)", "Hora", "¿El primero que pasó?", "¿Sentado?", "Ocupación (1-3)",
+    "¿Km estimados?", "Motivo", "Viaje", "Pago", "¿Qué abono?", "Precio (€)", "Observaciones",
+  ]);
+});
+
+test("lo que no se sabe va vacío y el cero se conserva", () => {
+  const vacio = columnasDe({ fecha: "2027-01-10", espera: null, trayecto: undefined, km: null });
+  for (const c of ["Tiempo de espera (min)", "Duración (min)", "Distancia (km)", "¿Km estimados?", "¿El primero que pasó?", "Hora", "Precio (€)"]) assert.equal(vacio[c], "", c);
+  const cero = columnasDe({ espera: 0, trayecto: 7, km: 3 });
+  assert.deepEqual([cero["Tiempo de espera (min)"], cero["Duración (min)"], cero["¿Km estimados?"]], [0, 7, "No"]);
+});
+
+test("los km a ojo o aproximados se marcan como estimados", () => {
+  assert.equal(columnasDe({ km: 3, kmOjo: "Sí" })["¿Km estimados?"], "Sí");
+  assert.equal(columnasDe({ km: 3, kmOjo: "No" })["¿Km estimados?"], "No");
+  assert.equal(columnasDe({ km: 3, aprox: true })["¿Km estimados?"], "Sí");
+});
+
+test("tipo y empresa salen con los nombres de la plantilla", () => {
+  const nombre = (tipo, ciudad) => { const c = columnasDe({ tipo, ciudad }); return [c.Tipo, c.Empresa]; };
+  assert.deepEqual(nombre("Tren", "Cercanías de Cádiz"), ["Cercanías", "Cercanías de Cádiz"]);
+  assert.deepEqual(nombre("Metro", "TMB Barcelona"), ["Metro", "Metro de Barcelona"]);
+  assert.deepEqual(nombre("Autobús", "TMB Barcelona"), ["Autobús", "TMB Barcelona"]);
+  assert.deepEqual(nombre("Autobús", "Otro: Bus urbano de Jerez"), ["Autobús", "Bus urbano de Jerez"]);
+});
+
+test("una parada publicada en mayúsculas se escribe igual que en los demás datos", () => {
+  const casos = { "ARGÜELLES": "Argüelles", "PUERTA DEL SUR": "Puerta del Sur", "AEROPUERTO T4": "Aeropuerto T4", "ALFONSO XIII": "Alfonso XIII",
+    "ALCOBENDAS-SAN SEBASTIÁN DE LOS REYES": "Alcobendas-San Sebastián de los Reyes", "Cádiz-Estadio": "Cádiz-Estadio", "T1": "T1", "": "" };
+  for (const [antes, despues] of Object.entries(casos)) assert.equal(L.nombreLimpio(antes), despues);
+  assert.equal(L.nombreLimpio(undefined), "");
 });
 
 /* ---------- Ciudad según la ubicación ---------- */
@@ -162,6 +204,13 @@ test("lo que aún no se ha marcado queda sin minutos", () => {
 
 test("si cambia la hora del móvil hacia atrás no salen minutos negativos", () => {
   assert.deepEqual(minutosCronometro({ espero: hora("08:05:00"), subo: hora("08:00:00") }), { espera: 0, trayecto: null });
+});
+
+test("la hora es la de llegada a la parada o, sin ella, la de subida", () => {
+  const a = new Date(2027, 0, 5, 8, 42).getTime(), b = new Date(2027, 0, 5, 8, 47).getTime();
+  assert.equal(L.horaCronometro({ espero: a, subo: b }), "08:42");
+  assert.equal(L.horaCronometro({ subo: b }), "08:47");
+  assert.equal(L.horaCronometro({}), "");
 });
 
 /* ---------- Buscador, parada cercana, habituales y resumen ---------- */
@@ -236,6 +285,18 @@ test("el resumen ordena transportes y líneas, sin mezclar líneas de operadores
   const r = L.resumen(VIAJES, "2026");
   assert.deepEqual(r.tipos.map((t) => [t.tipo, t.viajes]), [["Metro", 2], ["Autobús", 1], ["Otro", 1]]);
   assert.deepEqual(r.lineas.map((l) => [l.operador, l.codigo, l.viajes, l.km, l.esperaMedia]), [["Metro", "1", 2, 4.2, 2.5], ["Bus", "1", 1, 5, 9]]);
+});
+
+test("la espera media no cuenta los trayectos sin espera apuntada", () => {
+  const t = { ...VIAJES[0], fecha: "2027-01-02" };
+  const media = (...esperas) => L.resumen(esperas.map((espera) => ({ ...t, espera })), "2027").lineas[0].esperaMedia;
+  assert.equal(media(4, null), 4);
+  assert.equal(media(4, 0), 2);
+  assert.equal(media(null), null);
+});
+
+test("un trayecto con las paradas a mano no se ofrece para repetir", () => {
+  assert.equal(L.habituales([{ ...VIAJES[0], manual: true }], 5).length, 0);
 });
 
 test("el resumen de todo reparte por años, incluidos los que no tienen trayectos", () => {
