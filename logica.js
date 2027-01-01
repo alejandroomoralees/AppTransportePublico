@@ -145,6 +145,12 @@ function minutosCronometro({ espero, subo, bajo }) {
   return { espera: minutos(espero, subo), trayecto: minutos(subo, bajo) };
 }
 
+// Hora local («08:42») a la que se llegó a la parada o, si no se marcó, a la que se subió. "" si no hay marcas.
+function horaCronometro({ espero, subo }) {
+  const d = new Date(espero || subo || NaN);
+  return isNaN(d) ? "" : [d.getHours(), d.getMinutes()].map((n) => String(n).padStart(2, "0")).join(":");
+}
+
 /* ---------- Buscador de los desplegables ---------- */
 
 const normalizar = (s) => String(s).normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
@@ -173,11 +179,12 @@ function paradaCercana(datos, lista, lat, lon) {
 
 /* ---------- Trayectos habituales ---------- */
 
-// Los más repetidos y, a igualdad, los más recientes. Solo los que tienen línea y paradas.
+// Los más repetidos y, a igualdad, los más recientes. Solo los que tienen línea y paradas de los datos
+// (las escritas a mano no se pueden volver a localizar).
 function habituales(lista, max) {
   const grupos = new Map();
   for (const t of lista) {
-    if (!t.lineaCodigo || !t.origen || !t.destino) continue;
+    if (t.manual || !t.lineaCodigo || !t.origen || !t.destino) continue;
     const clave = [t.tipo, t.ciudad, t.lineaCodigo, normalizar(t.origen), normalizar(t.destino)].join("|");
     const g = grupos.get(clave) || { veces: 0, fecha: "" };
     grupos.set(clave, { ...(t.fecha >= g.fecha ? t : g), veces: g.veces + 1 });
@@ -218,10 +225,15 @@ function resumen(lista, anio) {
     espera: ts.reduce((s, t) => s + (t.espera || 0), 0),
     trayecto: ts.reduce((s, t) => s + (t.trayecto || 0), 0),
   });
+  // Un trayecto sin espera apuntada no cuenta como cero.
+  const media = (ts) => {
+    const con = ts.filter((t) => t.espera !== null && t.espera !== undefined);
+    return con.length ? aDecimas(con.reduce((s, t) => s + t.espera, 0) / con.length) : null;
+  };
   const agrupar = (ts, clave) => {
     const g = new Map();
     ts.forEach((t) => g.set(clave(t), [...(g.get(clave(t)) || []), t]));
-    return [...g.values()].map((v) => [v[v.length - 1], sumar(v)])
+    return [...g.values()].map((v) => [v[v.length - 1], { ...sumar(v), esperaMedia: media(v) }])
       .sort((a, b) => b[1].viajes - a[1].viajes || b[1].km - a[1].km);
   };
 
@@ -238,7 +250,7 @@ function resumen(lista, anio) {
     tipos: agrupar(suyos, (t) => t.tipo).map(([t, suma]) => ({ tipo: t.tipo, ...suma })),
     lineas: agrupar(suyos.filter((t) => t.lineaCodigo), (t) => [t.ciudad, t.lineaCodigo, t.lineaNombre].join("|"))
       .map(([t, suma]) => ({ codigo: t.lineaCodigo, nombre: t.lineaNombre, operador: t.ciudad, color: t.color, colorTexto: t.colorTexto,
-        ...suma, esperaMedia: aDecimas(suma.espera / suma.viajes) })),
+        ...suma })),
   };
 }
 
@@ -247,21 +259,71 @@ function duracion(min) {
   return !h ? m + " min" : h + " h" + (m ? ` ${m} min` : "");
 }
 
+/* ---------- Columnas de la hoja «Urbano» ---------- */
+
+const MENORES = new Set(["a", "al", "de", "del", "el", "en", "la", "las", "los", "y"]);
+
+// Algunos operadores publican las paradas en mayúsculas y otros no («ARGÜELLES» y «Argüelles»). Se dejan
+// iguales para que en la hoja no cuenten como dos paradas distintas. Lo que ya lleva minúsculas no se toca.
+function nombreLimpio(nombre) {
+  const t = String(nombre ?? "").trim().replace(/\s+/g, " ");
+  if (t !== t.toUpperCase() || !/\p{L}{3}/u.test(t)) return t;
+  return t.split(" ").map((palabra, i) => {
+    if (/\d/.test(palabra) || /^[IVX]+$/.test(palabra)) return palabra;             // T4, Alfonso XIII
+    const min = palabra.toLowerCase();
+    if (i && MENORES.has(min)) return min;
+    return min.replace(/(^|[^\p{L}])(\p{L})/gu, (_, antes, letra) => antes + letra.toUpperCase());
+  }).join(" ");
+}
+
+function nombreEmpresa({ tipo, ciudad }) {
+  if (tipo === "Metro" && ciudad === "TMB Barcelona") return "Metro de Barcelona";    // el autobús se llama igual
+  return String(ciudad ?? "").replace(/^Otro: /, "");
+}
+
+// Un trayecto como [columna, valor, tipo de dato], en el mismo orden que la hoja «Urbano» de la plantilla.
+// "" es «no se sabe»: nunca se sustituye por 0 ni por No.
+function camposUrbano(t) {
+  const num = (v) => (v === null || v === undefined || v === "" ? "" : Number(v));
+  const txt = (v) => String(v ?? "");
+  const km = num(t.km);
+  return [
+    ["Fecha", t.fecha, "fecha"],
+    ["Tiempo de espera (min)", num(t.espera), "numero"],
+    ["Duración (min)", num(t.trayecto), "numero"],
+    ["Tipo", t.tipo === "Tren" ? "Cercanías" : txt(t.tipo), "texto"],
+    ["Empresa", nombreEmpresa(t), "texto"],
+    ["Parada de salida", nombreLimpio(t.origen), "texto"],
+    ["Línea", txt(t.lineaCodigo), "texto"],
+    ["¿Transbordo?", txt(t.transbordo), "texto"],
+    ["¿A qué línea?", txt(t.transbordoLinea), "texto"],
+    ["Parada de llegada", nombreLimpio(t.destino), "texto"],
+    ["Distancia (km)", km, "numero"],
+    ["Hora", txt(t.hora), "hora"],
+    ["¿El primero que pasó?", txt(t.primero), "texto"],
+    ["¿Sentado?", txt(t.sentado), "texto"],
+    ["Ocupación (1-3)", num(t.ocupacion), "numero"],
+    ["¿Km estimados?", km === "" ? "" : t.aprox || t.kmOjo === "Sí" ? "Sí" : "No", "texto"],
+    ["Motivo", txt(t.motivo), "texto"],
+    ["Viaje", txt(t.viaje), "texto"],
+    ["Pago", txt(t.pago), "texto"],
+    ["¿Qué abono?", txt(t.abono), "texto"],
+    ["Precio (€)", num(t.precio), "numero"],
+    ["Observaciones", txt(t.obs), "texto"],
+  ];
+}
+
 /* ---------- CSV ---------- */
 
-// Formato de Excel en español: separador «;» y coma decimal, para que abra en columnas.
+// Mismas columnas que la hoja «Urbano». Formato de Excel en español: separador «;» y coma decimal.
 function aCsv(lista) {
-  const cab = ["fecha", "tipo", "ciudad", "linea", "origen", "destino", "km", "espera_min", "trayecto_min", "km_aprox"];
-  const q = (v) => '"' + String(v ?? "").replace(/"/g, '""') + '"';
-  const filas = lista.map((t) => {
-    const sinKm = t.km === null || t.km === undefined;
-    return [t.fecha, t.tipo, t.ciudad, t.lineaCodigo, t.origen, t.destino,
-      sinKm ? "" : String(t.km).replace(".", ","), t.espera, t.trayecto, sinKm ? "" : (t.aprox ? "sí" : "no")].map(q).join(";");
-  });
-  return [cab.join(";"), ...filas].join("\r\n");
+  const q = (v) => '"' + String(v).replace(/"/g, '""') + '"';
+  const filas = lista.map((t) => camposUrbano(t)
+    .map(([, valor, tipo]) => q(tipo === "numero" ? String(valor).replace(".", ",") : valor)).join(";"));
+  return [camposUrbano({}).map(([columna]) => columna).join(";"), ...filas].join("\r\n");
 }
 
 if (typeof module !== "undefined") module.exports = {
-  ZONAS, zonaCercana, minutosCronometro, esCircular, calcularKm, etiquetasParadas, etiquetasSentidos, coloresInsignia,
-  buscar, paradaCercana, habituales, localizarTrayecto, resumen, duracion, aCsv,
+  ZONAS, zonaCercana, minutosCronometro, horaCronometro, esCircular, calcularKm, etiquetasParadas, etiquetasSentidos, coloresInsignia,
+  buscar, paradaCercana, habituales, localizarTrayecto, resumen, duracion, nombreLimpio, camposUrbano, aCsv,
 };

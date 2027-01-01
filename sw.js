@@ -1,6 +1,6 @@
 // Service worker: cachea la app y los datos para que funcione sin conexion.
 // Al cambiar cualquier archivo, sube el numero de VERSION para forzar la actualizacion.
-const VERSION = "v32";
+const VERSION = "v33";
 const CACHE = "trayectos-" + VERSION;
 const ARCHIVOS = [
   "./", "index.html", "logica.js", "app.js", "manifest.json",

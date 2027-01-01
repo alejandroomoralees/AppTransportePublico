@@ -1,11 +1,15 @@
 # Mis trayectos
 
-PWA para registrar trayectos en transporte público (fecha, operador, línea, sentido,
-paradas, km reales, tiempo de espera y de trayecto). Funciona offline y guarda los
+PWA para registrar trayectos en transporte público (fecha y hora, operador, línea, sentido,
+paradas, km reales, tiempo de espera y de trayecto, motivo, pago). Funciona offline y guarda los
 datos solo en tu iPhone (localStorage).
 
-- **Cronómetro**: marca cuándo empiezas a esperar, cuándo subes y cuándo bajas, y rellena los
-  minutos. Sigue contando aunque se cierre la app.
+- **Cronómetro**: marca cuándo empiezas a esperar, cuándo subes y cuándo bajas, y rellena la hora
+  y los minutos. Sigue contando aunque se cierre la app.
+- **Lo que no sabes se deja vacío**: un 0 o un No son respuestas, y vacío es «no lo sé».
+- **Más datos**, todos opcionales: motivo, si cogiste el primero que pasó, viaje o escapada, si ibas
+  sentado, ocupación, transbordo, pago y observaciones. El pago se recuerda por operador.
+- **Editar**: cualquier trayecto guardado se puede corregir, y la corrección actualiza su fila en la hoja.
 - **Ciudad**: con permiso de ubicación se elige sola y solo aparecen sus transportes. También se
   puede elegir a mano. La posición no se guarda ni se envía.
 - **Línea y paradas con buscador**: por número o nombre, sin importar tildes. Las paradas salen
@@ -31,8 +35,17 @@ datos solo en tu iPhone (localStorage).
 
 Cada trayecto se guarda primero en el iPhone y después se envía a tu hoja. Si no hay
 conexión queda como «pendiente» y se reenvía solo al abrir la app o al volver la red.
-Cada trayecto lleva un ID único, así que un reintento nunca duplica filas.
+Cada trayecto lleva un ID único: un reintento nunca duplica filas y una corrección actualiza la suya.
 Los trayectos guardados antes de activar esto no se suben.
+
+> **¿Ya lo tenías funcionando antes de 2027?** Hay que actualizar el script una vez:
+> 1. Abre tu hoja → **Extensiones → Apps Script** y **copia tu token** (la línea `const TOKEN = …`).
+> 2. Sustituye todo el código por el de `google-apps-script/Code.gs`, vuelve a poner tu token y guarda.
+> 3. **Implementar → Gestionar implementaciones → editar (lápiz) → Versión: Nueva versión → Implementar.**
+>    No crees una implementación nueva: cambiaría la URL.
+>
+> Hasta que lo hagas, la app guarda los trayectos en el iPhone y avisa de que falta. Después los envía
+> todos, también los de 2027 que ya estaban en la hoja antigua. La hoja `Trayectos` no se toca.
 
 **1. Crear la hoja y el script**
 1. Crea una hoja de cálculo nueva en Google Sheets (el nombre da igual).
@@ -57,13 +70,20 @@ La URL y el token se guardan solo en tu iPhone. No los subas a GitHub.
 
 Si cambias `Code.gs` más adelante, copiar el código a Apps Script desde GitHub no actualiza por sí solo la aplicación web: **Implementar → Gestionar implementaciones → editar → Versión nueva** y guardar el despliegue. Si no, Google sigue sirviendo la versión anterior.
 
-**Columnas de la hoja:** `id, fecha, anio, mes, dia_semana, tipo, ciudad, linea, linea_nombre,
-origen, destino, km, espera_min, trayecto_min, registrado_en`. Las columnas `anio`, `mes`
-y `dia_semana` están para facilitar las tablas dinámicas del análisis anual.
+**La hoja `Urbano`** se crea sola con el primer trayecto. Sus columnas son las de la hoja «Urbano» de la
+plantilla de Excel y van en el mismo orden, de `Fecha` a `Observaciones`, así que se copian y se pegan
+tal cual a partir de la columna `Fecha`. Al final van `id` y `registrado_en`, que usa el script.
+Las columnas se buscan por su nombre: puedes moverlas o añadir las tuyas, pero no cambies los títulos.
+
+`¿Km estimados?` es «Sí» si marcaste «Km a ojo» o si la línea solo tiene distancias aproximadas (≈).
+
+La app manda los nombres de las columnas, así que el script no hay que cambiarlo cuando se añadan más.
+
+La hoja `Trayectos`, de la primera versión, tiene otras columnas y se conserva con los datos de 2026.
 
 **Si convertiste la hoja en una tabla** (*Formato → Convertir en tabla*) y alguna columna es de
 tipo «Texto», Sheets no deja guardar fechas en ella. El script lo detecta y guarda ese valor
-como texto (p. ej. `2026-12-10`); para que `fecha` y `registrado_en` sean fechas de verdad, pon
+como texto (p. ej. `2026-12-10`); para que `Fecha` y `registrado_en` sean fechas de verdad, pon
 esas columnas de la tabla como tipo «Fecha» o «Fecha y hora».
 
 **Borrar en la app no borra en la hoja.** La hoja es el registro histórico; si quieres quitar
