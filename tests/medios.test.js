@@ -263,15 +263,16 @@ test("describe cada registro con lo que se sabe", () => {
 test("todas las hojas se guardan en Google con sus columnas, y una corrección no duplica", () => {
   const { hojas, enviar } = crearScript("t");
   for (const hoja of Object.keys(M.MEDIOS)) {
+    const calc = { min: 5, retraso: -2, km: 7 };
     const datos = Object.fromEntries(M.MEDIOS[hoja].campos.map((c) => [c.c, { fecha: "2027-01-10", hora: "08:42", numero: 3.5, texto: "Sí", pago: 1.5 }[c.t]]));
-    const r = { id: "r1", hoja, datos };
+    const r = { id: "r1", hoja, datos, calc };
     const envio = () => ({ accion: "guardar", hoja, id: r.id, campos: M.camposRegistro(r) });
     assert.equal(enviar(envio()).nueva, true, hoja);
     const ultima = PLANTILLA[hoja].split("|").pop();
     r.datos[ultima] = "otra";
     assert.equal(enviar(envio()).nueva, false, hoja);
     assert.equal(hojas[hoja].getLastRow(), 2);
-    assert.deepEqual(hojas[hoja].celdas[0], [...PLANTILLA[hoja].split("|"), "id", "registrado_en"]);
+    assert.deepEqual(hojas[hoja].celdas[0], [...PLANTILLA[hoja].split("|"), ...(M.CALCULADAS[hoja] || []).map(([c]) => c), "id", "registrado_en"]);
     assert.equal(hojas[hoja].celdas[1][PLANTILLA[hoja].split("|").indexOf(ultima)], "otra");
   }
 });
