@@ -53,7 +53,7 @@ const el = {
   wrapDestino: $("wrapDestino"), wrapKmManual: $("wrapKmManual"),
   wrapLineaOtra: $("wrapLineaOtra"), lineaOtra: $("lineaOtra"),
   wrapOrigenMano: $("wrapOrigenMano"), origenMano: $("origenMano"), wrapDestinoMano: $("wrapDestinoMano"), destinoMano: $("destinoMano"),
-  wrapKmOjo: $("wrapKmOjo"), hora: $("hora"),
+  hora: $("hora"),
   resultado: $("resultado"), kmTexto: $("kmTexto"), kmNota: $("kmNota"), kmRuta: $("kmRuta"),
   guardarKm: $("guardarKm"),
   error: $("error"), form: $("form"), historial: $("historial"),
@@ -126,10 +126,9 @@ function cargarDatos(url) {
 
 // Paradas y km escritos a mano, para lo que no tiene datos.
 function mostrarManual(si) {
-  [el.wrapKmManual, el.wrapKmOjo, el.wrapOrigenMano, el.wrapDestinoMano].forEach((w) => { w.hidden = !si; });
+  [el.wrapKmManual, el.wrapOrigenMano, el.wrapDestinoMano].forEach((w) => { w.hidden = !si; });
   if (si) return;
   [el.kmManual, el.origenMano, el.destinoMano].forEach((i) => { i.value = ""; });
-  ponerOpcion("kmOjo", "");
 }
 
 function resetDesde(nivel) {
@@ -551,100 +550,39 @@ el.origen.addEventListener("change", actualizarKm);
 el.kmManual.addEventListener("input", () => mostrarKmBoton(el.kmManual.value === "" ? null : parseFloat(el.kmManual.value), false));
 el.destino.addEventListener("change", actualizarKm);
 
-/* ---------- Motivo, pago y demás datos ---------- */
+/* ---------- Pago y viaje ---------- */
 
-const OCUPACION = { 1: "vacío", 2: "normal", 3: "lleno" };
-const det = {
-  motivo: $("motivo"), viaje: $("viaje"), pago: $("pago"), abono: $("abono"), precio: $("precio"), obs: $("obs"),
-  transbordoLinea: $("transbordoLinea"),
-};
-MOTIVOS.forEach((m) => det.motivo.append(new Option(m, m)));
-PAGOS.forEach((p) => det.pago.append(new Option(p, p)));
+// pago: el precio del billete (número) o el nombre de un abono registrado (texto). "" es que no se sabe.
+const extra = { pago: "", viaje: "" };
+const propuesto = { pago: false, viaje: false };     // lo puso la app y no el usuario: se puede cambiar si cambia lo demás
 
-// Respuestas con botones. Ninguno marcado = "": no se sabe.
-const botonesDe = (campo) => [...document.querySelectorAll(`[data-opciones="${campo}"] button`)];
-const leerOpcion = (campo) => { const b = botonesDe(campo).find((x) => x.getAttribute("aria-pressed") === "true"); return b ? b.dataset.v : ""; };
-function ponerOpcion(campo, valor) {
-  botonesDe(campo).forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.v === String(valor ?? ""))));
-}
-document.querySelectorAll("[data-opciones]").forEach((caja) => {
-  ponerOpcion(caja.dataset.opciones, "");
-  caja.addEventListener("click", (ev) => {
-    const b = ev.target.closest("button");
-    if (!b) return;
-    ponerOpcion(caja.dataset.opciones, b.getAttribute("aria-pressed") === "true" ? "" : b.dataset.v);
-    pintarDetalles();
-  });
-});
-
-// Muestra solo lo que toca y resume en la cabecera lo ya puesto, para verlo sin desplegar.
-function pintarDetalles() {
-  $("wrapTransbordoLinea").hidden = leerOpcion("transbordo") !== "Sí";
-  $("wrapAbono").hidden = det.pago.value !== "Abono";
-  $("wrapPrecio").hidden = det.pago.value !== "Billete";
-  const sentado = leerOpcion("sentado"), ocupacion = leerOpcion("ocupacion");
-  $("masResumen").textContent = [
-    det.viaje.value.trim(),
-    sentado && (sentado === "Sí" ? "sentado" : "de pie"),
-    ocupacion && OCUPACION[ocupacion],
-    leerOpcion("transbordo") === "Sí" && "transbordo",
-    det.pago.value === "Abono" && det.abono.value.trim() ? det.abono.value.trim() : det.pago.value,
-    det.obs.value.trim() && "con nota",
-  ].filter(Boolean).join(" · ");
-}
-Object.values(det).forEach((c) => ["input", "change"].forEach((ev) => c.addEventListener(ev, pintarDetalles)));
-
-// Solo se guarda lo que se ve: un precio escrito antes de cambiar a «Abono» no cuenta.
-function leerDetalles() {
-  const pago = det.pago.value, transbordo = leerOpcion("transbordo");
-  const precio = pago === "Billete" ? parseFloat(det.precio.value) : NaN;
-  const ocupacion = leerOpcion("ocupacion");
-  return {
-    hora: el.hora.value, primero: leerOpcion("primero"), sentado: leerOpcion("sentado"),
-    ocupacion: ocupacion ? Number(ocupacion) : null,
-    transbordo, transbordoLinea: transbordo === "Sí" ? det.transbordoLinea.value.trim() : "",
-    motivo: det.motivo.value, viaje: det.viaje.value.trim(),
-    pago, abono: pago === "Abono" ? det.abono.value.trim() : "", precio: isNaN(precio) ? null : precio,
-    obs: det.obs.value.trim(),
-  };
+function ponerExtra(cual, valor, porLaApp) {
+  extra[cual] = valor;
+  propuesto[cual] = !!porLaApp;
+  const txt = cual === "pago" ? textoPago(valor) : valor;
+  $("v-" + cual).textContent = txt || (cual === "pago" ? "Precio o abono" : "Ninguno");
+  $(cual).classList.toggle("vacio", !txt);
 }
 
-function ponerDetalles(t) {
-  el.hora.value = t.hora || "";
-  ["primero", "sentado", "ocupacion", "transbordo"].forEach((c) => ponerOpcion(c, t[c]));
-  Object.keys(det).forEach((c) => { det[c].value = t[c] ?? ""; });
-  pagoPropuesto = false;
-  viajePropuesto = false;
-  proponerViaje();
-  pintarDetalles();
-}
-
-// Si en esa fecha hay un viaje apuntado, se pone solo.
-let viajePropuesto = false;
+// Si en esa fecha hay un viaje en marcha, se pone solo.
 function proponerViaje() {
-  if (editando || (det.viaje.value && !viajePropuesto)) return;
-  det.viaje.value = viajeDeFecha(leerRegistros(), el.fecha.value);
-  viajePropuesto = true;
+  if (!editando && (!extra.viaje || propuesto.viaje)) ponerExtra("viaje", viajeDeFecha(leerRegistros(), leer(), el.fecha.value), true);
 }
-det.viaje.addEventListener("input", () => { viajePropuesto = false; });
-el.fecha.addEventListener("change", () => { proponerViaje(); pintarDetalles(); });
 
-// Propone el pago de la última vez con ese operador: con un abono es siempre el mismo.
-let pagoPropuesto = false;   // lo puso la app, no el usuario: se puede cambiar al elegir otro operador
+// Propone el pago de la última vez con ese operador, salvo que fuera un abono que ya no vale.
 function recordarPago() {
-  if (editando || (det.pago.value && !pagoPropuesto)) return;
-  const previo = leer().filter((t) => t.pago && t.tipo === el.tipo.value && t.ciudad === el.ciudad.value).pop();
-  det.pago.value = previo ? previo.pago : "";
-  det.abono.value = previo ? previo.abono || "" : "";
-  pagoPropuesto = true;
-  pintarDetalles();
+  if (editando || (extra.pago !== "" && !propuesto.pago)) return;
+  const previo = leer().filter((t) => !vacio(t.pago) && t.tipo === el.tipo.value && t.ciudad === el.ciudad.value).pop();
+  const vale = previo && (typeof previo.pago === "number" || abonosPara(leerRegistros(), el.fecha.value).some((a) => a.nombre === previo.pago && a.vale));
+  ponerExtra("pago", vale ? previo.pago : "", true);
 }
-det.pago.addEventListener("change", () => { pagoPropuesto = false; });
+el.fecha.addEventListener("change", () => { proponerViaje(); recordarPago(); });
 
-// Viajes y abonos ya usados, para no escribirlos de dos formas.
-function pintarSugerencias(lista, registros) {
-  ["viajes", "abonos"].forEach((id) => $(id).replaceChildren(...opcionesDe(id, registros, leerListas().listas, lista).map((v) => new Option(v, v))));
-}
+$("pago").addEventListener("click", () => {
+  const precios = leer().filter((t) => t.ciudad === el.ciudad.value).map((t) => t.pago);
+  abrirPago({ valor: extra.pago, fecha: el.fecha.value, precios, elegir: (v) => ponerExtra("pago", v) });
+});
+$("viaje").addEventListener("click", () => abrirViaje(extra.viaje, (v) => ponerExtra("viaje", v)));
 
 /* ---------- Almacenamiento ---------- */
 
@@ -656,7 +594,10 @@ const entero = (campo) => (campo.value === "" || isNaN(campo.valueAsNumber) ? nu
 function limpiarFormulario() {
   el.tipo.value = ""; actualizarTipoVisual(); resetDesde(1);
   el.espera.value = ""; el.trayecto.value = "";
-  ponerDetalles({});
+  el.hora.value = "";
+  ponerExtra("pago", "");
+  ponerExtra("viaje", "");
+  proponerViaje();
 }
 
 el.form.addEventListener("submit", (ev) => {
@@ -699,16 +640,16 @@ el.form.addEventListener("submit", (ev) => {
     destino: ruta ? nombreParada(el.destino) : el.destinoMano.value.trim(),
     km: km === null ? null : Math.round(km * 10) / 10,
     aprox: !!(ruta && (datos.aprox || datos.routes[el.linea.value].dirs[el.sentido.value].aprox)),
-    kmOjo: ruta ? "" : leerOpcion("kmOjo"),
     espera: entero(el.espera),
     trayecto: entero(el.trayecto),
-    ...leerDetalles(),
+    hora: el.hora.value, pago: extra.pago, viaje: extra.viaje,
   };
 
   const lista = leer();
   const donde = corregido ? lista.findIndex((t) => String(t.id) === String(corregido.id)) : -1;
   if (donde === -1) lista.push(registro); else lista[donde] = registro;
   escribir(lista);
+  asegurarViaje(registro.viaje);
 
   if (corregido) terminarEdicion();
   else {
@@ -736,7 +677,9 @@ async function editar(t) {
   el.fecha.value = t.fecha;
   el.espera.value = t.espera ?? "";
   el.trayecto.value = t.trayecto ?? "";
-  ponerDetalles(t);
+  el.hora.value = t.hora || "";
+  ponerExtra("pago", t.pago ?? "");
+  ponerExtra("viaje", t.viaje || "");
   window.scrollTo({ top: 0, behavior: "smooth" });
 
   const esOtro = t.ciudad === "Otro" || t.ciudad.startsWith("Otro: ");
@@ -759,7 +702,6 @@ async function editar(t) {
   el.origenMano.value = t.origen || "";
   el.destinoMano.value = t.destino || "";
   el.kmManual.value = t.km ?? "";
-  ponerOpcion("kmOjo", t.kmOjo);
   mostrarKmBoton(t.km ?? null);
 }
 
@@ -799,6 +741,13 @@ function migrar() {
   lista.forEach((t) => {
     if (t.sync === undefined) { t.sync = "no"; cambio = true; }
     if (t.sync === true && !t.hoja && t.fecha >= "2027-01-01") { t.sync = false; cambio = true; }
+    if ("precio" in t || "abono" in t) {                        // el pago eran tres datos y ahora es uno
+      t.pago = pagoAntiguo(t);
+      delete t.abono; delete t.precio;
+      t.version = Date.now();
+      if (t.sync === true) t.sync = false;
+      cambio = true;
+    }
   });
   if (cambio) escribir(lista);
 }
@@ -945,6 +894,16 @@ ui.probar.addEventListener("click", async () => {
 window.addEventListener("online", sincronizar);
 document.addEventListener("visibilitychange", () => { if (!document.hidden) sincronizar(); });
 
+// Por si se borra una hoja de Google o cambian sus columnas. Lo que ya esté se actualiza, no se duplica.
+$("reenviar").addEventListener("click", () => {
+  if (!configurado()) return avisar("Configura antes Google Sheets");
+  if (!confirm("Se enviará otra vez todo lo de 2027. Las filas que ya estén se actualizan, no se duplican.")) return;
+  const pedir = (x) => { if (x.sync === true) x.sync = false; return x; };
+  escribir(leer().map((t) => (t.fecha >= "2027-01-01" ? pedir(t) : t)));
+  escribirRegistros(leerRegistros().map(pedir));
+  sincronizar();
+});
+
 /* ---------- Historial y resumen ---------- */
 
 const ICONOS_TIPO = {
@@ -970,7 +929,7 @@ const plural = (n) => n + (n === 1 ? " trayecto" : " trayectos");
 function pintarResumen() {
   const urbanos = leer(), registros = leerRegistros();
   const lista = [...urbanos.map((t) => ({ ...t, tipo: nombreUrbano(t.tipo) })), ...registros.filter((r) => TRAYECTOS.includes(r.hoja)).map(comoTrayecto)];
-  const anios = [...new Set([...lista.map((t) => t.fecha), ...registros.map(fechaDe)].map((f) => f.slice(0, 4)))].sort().reverse();
+  const anios = [...new Set([...lista.map((t) => t.fecha), ...registros.map(fechaDe)].map((f) => f.slice(0, 4)).filter(Boolean))].sort().reverse();
   const actual = hoyLocal().slice(0, 4);
   if (anioElegido && !anios.includes(anioElegido)) anioElegido = null;
   const anio = anioElegido !== null ? anioElegido : anios.includes(actual) ? actual : anios[0] || "";
@@ -1051,7 +1010,7 @@ function filaHistorial({ icono, titulo, fecha, ruta, detalle, sync, editar: acci
     </div>`;
 }
 
-const fechaLarga = (f) => new Date(f + "T00:00:00").toLocaleDateString("es-ES", { day: "numeric", month: "short", year: "numeric" });
+const fechaLarga = (f) => (!f ? "" : new Date(f + "T00:00:00").toLocaleDateString("es-ES", { day: "numeric", month: "short", year: "numeric" }));
 
 function filaUrbana(t) {
   const min = (n) => (n === null || n === undefined ? "sin apuntar" : n + " min");
@@ -1061,12 +1020,12 @@ function filaUrbana(t) {
     titulo: (t.lineaCodigo ? insignia(t.lineaCodigo, t.color, t.colorTexto) : "") + escapeHtml(t.ciudad),
     fecha: fechaLarga(t.fecha) + (t.hora ? ", " + escapeHtml(t.hora) : ""),
     ruta: t.origen ? `${escapeHtml(t.origen)} → ${escapeHtml(t.destino)}` : escapeHtml(nombreUrbano(t.tipo)),
-    detalle: `${km} · espera ${min(t.espera)} · trayecto ${min(t.trayecto)}${t.motivo ? " · " + escapeHtml(t.motivo) : ""}`,
+    detalle: `${km} · espera ${min(t.espera)} · trayecto ${min(t.trayecto)}${vacio(t.pago) ? "" : " · " + escapeHtml(textoPago(t.pago))}`,
   });
 }
 
 function filaRegistro(r, registros, urbanos) {
-  const t = describir(r, r.hoja === "Abonos" ? usosAbono(r, registros, urbanos) : 0), falta = queFalta(r.hoja, r.datos);
+  const t = describir(r, r.hoja === "Abonos" ? usosAbono(r, registros, urbanos) : r.hoja === "Viajes" ? sumaViaje(r.datos.Viaje, registros, urbanos) : 0), falta = queFalta(r.hoja, r.datos);
   const hora = r.datos["Hora de salida"] || r.datos["Salida real"] || r.datos["Salida prevista"] || r.datos["Hora de pushback"] || r.datos["Salida programada"];
   return filaHistorial({
     icono: `<img class="trip-icon" src="${ICONO_MEDIO(MEDIOS[r.hoja].icono)}" alt="" aria-hidden="true">`, id: r.id, sync: r.sync, editar: "registro",
@@ -1080,8 +1039,8 @@ function render() {
   pintarEstado();
   pintarResumen();
   pintarHabituales();
-  pintarSugerencias(urbanos, registros);
   pintarCompletar();
+  pintarCuentas(registros);
 
   const nombre = modo === "Urbano" ? "Urbano" : MEDIOS[modo].nombre;
   const ver = filtroHistorial === "modo" ? modo : "";
@@ -1124,10 +1083,11 @@ el.historial.addEventListener("click", (ev) => {
 });
 
 $("borrarTodo").addEventListener("click", () => {
-  if (!(leer().length + leerRegistros().length) || !confirm("¿Borrar TODO lo guardado en la app? No se puede deshacer.")) return;
+  if (!(leer().length + leerRegistros().length) || !confirm("¿Borrar TODO lo guardado en la app, también tus listas y sitios? No se puede deshacer.")) return;
   if (editando) terminarEdicion();
   escribir([]); escribirRegistros([]);
   localStorage.removeItem(BORRADOR_KEY);
+  localStorage.removeItem(LISTAS_KEY);            // también los sitios aprendidos y las listas importadas
   cambiarModo("Urbano");
 });
 

@@ -178,7 +178,7 @@
 
   /* Ciudad: desplegable y botón de ubicación en la misma fila */
   .zona-row { display: flex; align-items: center; }
-  .zona-row .stack { flex: 1; min-width: 0; }
+  .zona-row .stack { position: relative; flex: 1; min-width: 0; }
   .zona-row .ghost { flex: none; padding: 8px 16px 8px 8px; font-size: 15px; letter-spacing: -0.24px; }
   .ghost:disabled { opacity: .4; }
   .nota { padding: 9px 16px; font-size: 13px; line-height: 18px; letter-spacing: -0.08px; color: var(--label-2); }
@@ -229,7 +229,6 @@
   .punto { position: absolute; top: 4px; right: 12px; width: 12px; height: 12px; border-radius: 50%; background: var(--orange); border: 2px solid var(--bg); }
 
   /* Formularios del resto de medios */
-  .crono.dos { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .con-ahora { flex: none; display: flex; align-items: center; gap: 12px; }
   .con-ahora .ghost { min-height: 44px; margin: -6px 0; font-size: 15px; letter-spacing: -0.24px; }
   .row > label:first-child { flex: 1; min-width: 0; }
@@ -237,12 +236,27 @@
     .con-ahora { gap: 8px; }
     .con-ahora input[type="time"] { min-width: 76px; padding: 6px 8px; font-size: 15px; }
     .row > label:first-child { font-size: 15px; }
+    .row input[type="date"], .row input[type="time"] { min-width: 0; padding: 6px; font-size: 14px; }
+    .con-ahora .codigo { width: 84px; }
   }
   .unit input:focus-visible, .row input[type="text"]:focus-visible, .stack input:focus-visible { border-radius: 8px; }
   @media (max-width: 360px) { .opciones { gap: 4px; } .opciones button { min-width: 44px; padding: 5px 9px; } }
   .opciones button:disabled { opacity: .4; cursor: default; }
   .cabecera + .habituales { margin-top: 2px; }
   .habitual small.cerca { flex: none; padding: 2px 9px; border-radius: 999px; font-size: 13px; font-weight: 600; color: var(--blue); background: var(--fill); }
+  .con-ahora .codigo { width: 128px; flex: none; text-align: right; font-weight: 600; }
+  .rapidas { display: flex; flex-wrap: wrap; gap: 8px; padding: 6px 0 4px; }
+  .rapidas button { min-height: 38px; padding: 6px 14px; border: 0; border-radius: 999px; background: var(--fill); color: var(--label); font-size: 15px; line-height: 19px; letter-spacing: -0.24px; text-align: left; touch-action: manipulation; }
+  .rapidas small { display: block; font-size: 12px; line-height: 15px; letter-spacing: 0; color: var(--label-2); }
+  .rapidas button:has(small) { border-radius: 14px; }
+  .rapidas button[aria-pressed="true"] { background: var(--blue); color: #fff; font-weight: 600; }
+  .rapidas button[aria-pressed="true"] small { color: inherit; font-weight: 400; opacity: .85; }
+  .rapidas .otra { background: none; color: var(--blue); padding: 6px 8px; }
+  .opcion .txt small, .row > span > small { display: block; font-size: 13px; line-height: 18px; letter-spacing: -0.08px; color: var(--label-2); }
+  .importes { flex: none !important; text-align: right; }
+  #cuentas .row > span:first-child { flex: 1; min-width: 0; }
+  #cuentas b { font-weight: 600; }
+  #cuentas b.ok { color: var(--green); } #cuentas b.warn { color: var(--orange); }
   .completar { color: var(--label); }
   .completar span, .completar small { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .completar small { font-size: 13px; line-height: 18px; letter-spacing: -0.08px; color: var(--orange); }
@@ -578,9 +592,6 @@
       <label class="row" id="wrapKmManual" hidden><span>Distancia</span>
         <span class="unit"><input type="number" id="kmManual" inputmode="decimal" min="0" step="0.1" placeholder="–"><small>km</small></span>
       </label>
-      <div class="row" id="wrapKmOjo" hidden><span>¿Km a ojo?</span>
-        <div class="opciones" data-opciones="kmOjo" role="group" aria-label="¿Km a ojo?"><button type="button" data-v="Sí">Sí</button><button type="button" data-v="No">No</button></div>
-      </div>
 
       <div class="result" id="resultado" hidden>
         <div class="result-main"><div class="ruta" id="kmRuta"></div><b id="kmTexto">—</b></div>
@@ -590,39 +601,16 @@
     <div class="error" id="error" role="alert" hidden></div>
 
     <div class="group">
-      <label class="stack"><span>Motivo</span>
-        <select id="motivo"><option value="">Sin indicar</option></select>
-      </label>
-      <div class="row"><span>¿El primero que pasó?</span>
-        <div class="opciones" data-opciones="primero" role="group" aria-label="¿El primero que pasó?"><button type="button" data-v="Sí">Sí</button><button type="button" data-v="No">No</button></div>
+      <div class="stack campo"><span id="t-pago">Pago</span>
+        <button type="button" id="pago" aria-labelledby="t-pago v-pago" aria-haspopup="dialog"><span id="v-pago"></span></button>
       </div>
-      <details id="mas">
-        <summary><span>Más datos<small id="masResumen"></small></span></summary>
-        <label class="row"><span>Viaje o escapada</span><input type="text" id="viaje" list="viajes" placeholder="Ninguno"></label>
-        <div class="row"><span>¿Sentado?</span>
-          <div class="opciones" data-opciones="sentado" role="group" aria-label="¿Sentado?"><button type="button" data-v="Sí">Sí</button><button type="button" data-v="No">No</button></div>
-        </div>
-        <div class="row"><span>Ocupación</span>
-          <div class="opciones" data-opciones="ocupacion" role="group" aria-label="Ocupación"><button type="button" data-v="1">Vacío</button><button type="button" data-v="2">Normal</button><button type="button" data-v="3">Lleno</button></div>
-        </div>
-        <div class="row"><span>¿Haces transbordo?</span>
-          <div class="opciones" data-opciones="transbordo" role="group" aria-label="¿Haces transbordo?"><button type="button" data-v="Sí">Sí</button><button type="button" data-v="No">No</button></div>
-        </div>
-        <label class="row" id="wrapTransbordoLinea" hidden><span>¿A qué línea?</span><input type="text" id="transbordoLinea" placeholder="Ej. 10" autocapitalize="off" spellcheck="false"></label>
-        <label class="stack"><span>Pago</span>
-          <select id="pago"><option value="">Sin indicar</option></select>
-        </label>
-        <label class="row" id="wrapAbono" hidden><span>¿Qué abono?</span><input type="text" id="abono" list="abonos" placeholder="Nombre"></label>
-        <label class="row" id="wrapPrecio" hidden><span>Precio</span>
-          <span class="unit"><input type="number" id="precio" inputmode="decimal" min="0" step="0.01" placeholder="–"><small>€</small></span>
-        </label>
-        <label class="stack"><span>Observaciones</span><input type="text" id="obs"></label>
-      </details>
-      <datalist id="viajes"></datalist>
-      <datalist id="abonos"></datalist>
+      <div class="stack campo"><span id="t-viaje">Viaje</span>
+        <button type="button" id="viaje" aria-labelledby="t-viaje v-viaje" aria-haspopup="dialog"><span id="v-viaje"></span></button>
+      </div>
     </div>
-
   </form>
+
+  <div id="cuentas" hidden></div>
 
   <h2>Resumen</h2>
   <div class="anios" id="anios" role="group" aria-label="Año del resumen" hidden></div>
@@ -669,6 +657,7 @@
         <span id="cfgMsg"></span>
         <button class="ghost" id="probarConexion" type="button">Probar conexión</button>
       </div>
+      <button class="row-button" id="reenviar" type="button">Volver a enviar todo lo de 2027</button>
     </details>
   </div>
 
@@ -723,8 +712,10 @@
       <div class="legal">
         <p>Tus trayectos se guardan solo en este dispositivo, en el almacenamiento del navegador. La app no usa
           cookies, analítica ni publicidad, no tiene cuentas y su autor no recibe ningún dato tuyo.</p>
-        <p>Si das permiso de ubicación, se usa solo para saber en qué ciudad estás, mostrar sus transportes y señalar la
-          parada de la línea que tienes más cerca. Se calcula en el propio dispositivo: la app no guarda tu posición ni la envía a nadie, solo recuerda la última ciudad.</p>
+        <p>Si das permiso de ubicación, en el transporte urbano se usa para saber en qué ciudad estás, mostrar sus transportes y señalar la
+          parada de la línea que tienes más cerca. Se calcula en el propio dispositivo: no se guarda ni se envía a nadie, y la app solo recuerda la última ciudad.</p>
+        <p>En coche y en «Otros» se usa para poner la salida. El nombre y la posición de los sitios que le enseñas
+          con «Aquí» se guardan en este dispositivo y en la copia de seguridad; no se envían a Google ni a nadie.</p>
         <p>La copia de seguridad es un fichero que se queda donde tú lo guardes. Lleva tus trayectos y tus listas, pero no la URL ni el token de Google.</p>
         <p>Si configuras Google Sheets, los trayectos se envían directamente a la hoja de tu propia cuenta de Google,
           a través de la URL que escribes tú. Ese envío se rige por las condiciones de Google.</p>

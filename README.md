@@ -9,11 +9,11 @@ con sus líneas, paradas y km reales:
 - **Cronómetro**: marca cuándo empiezas a esperar, cuándo subes y cuándo bajas, y rellena la hora
   y los minutos. Sigue contando aunque se cierre la app.
 - **Lo que no sabes se deja vacío**: un 0 o un No son respuestas, y vacío es «no lo sé».
-- **Más datos**, todos opcionales: motivo, si cogiste el primero que pasó, viaje o escapada, si ibas
-  sentado, ocupación, transbordo, pago y observaciones. El pago se recuerda por operador.
+- **Pago en una casilla**: el precio del billete o uno de los abonos registrados. Se recuerda por operador.
+- **Un transbordo son dos trayectos** seguidos.
 - **Editar**: cualquier trayecto guardado se puede corregir, y la corrección actualiza su fila en la hoja.
 - **Ciudad**: con permiso de ubicación se elige sola y solo aparecen sus transportes. También se
-  puede elegir a mano. La posición no se guarda ni se envía.
+  puede elegir a mano. Para esto la posición no se guarda ni se envía.
 - **Línea y paradas con buscador**: por número o nombre, sin importar tildes. Las paradas salen
   dibujadas sobre la línea, con la más cercana señalada y los km hasta cada destino.
 - **Repetir un trayecto**: los más habituales de la ciudad se rellenan con un toque.
@@ -21,14 +21,22 @@ con sus líneas, paradas y km reales:
 
 El resto de medios y de fichas comparten otro formulario:
 
-- **Coche**: «Salgo» y «Llego» ponen la hora y la duración. Los km, a mano o restando el cuentakilómetros.
+- **Coche**: solo pide la matrícula, con las más usadas a mano. La salida se pone sola si estás en un sitio conocido
+  o, si no, donde acabó el último viaje de ese coche.
+- **Trazas de OsmAnd**: en coche, tren, autobús y otros, la app da el nombre para la traza de GPS: `1234#3` es el tercer
+  viaje del coche `1234…`, y los demás van como `TREN#1`, `BUS#1`, `BARCO#1`, `TAXI#1`, `BICI#1`… Con él se sabe a qué
+  fila corresponde cada traza. En coche, los km y la duración salen de ella.
+- **«Aquí»** pone el sitio en el que estás. La primera vez se le da nombre y queda aprendido, en el iPhone.
 - **Tren, autobús, avión y otros**: un botón «Ahora» en cada hora. El retraso, la duración y la velocidad salen solos.
   En los vuelos, cada hora es la local de su aeropuerto, y sin km cuenta la línea recta.
-- **Pasos, gastos del coche, viajes y abonos**. Un viaje se pone solo en todo lo que apuntes mientras dure, y cada
-  abono dice cuántos trayectos llevas y a cuánto sale cada uno.
+- **Gastos del coche**: quién pagó y entre quiénes se reparte, a partes iguales. «Cuentas» dice quién te debe y a quién
+  debes, y «Saldar» prepara el Bizum que lo pone a cero (no cuenta como gasto). Con dos repostajes con cuentakilómetros
+  sale lo que gasta cada coche.
+- **Viajes**: agrupan trayectos. Se crean al vuelo desde cualquier trayecto y, si tienen fechas, se ponen solos esos días.
+- **Abonos**: cuántos trayectos llevas con cada uno y a cuánto sale cada trayecto.
 - **Nada se pierde a medias**: lo escrito sin guardar sigue ahí al volver a abrir la app.
 - **Por completar**: un billete se puede guardar antes de viajar. El día del viaje aparece arriba con lo que falta.
-- **Aprende**: coches, conductores, sitios y km salen de lo que ya has apuntado. El código es público, así que esas
+- **Aprende**: matrículas, personas, sitios y km salen de lo que ya has apuntado. El código es público, así que esas
   listas no están en él: viven en el iPhone.
 - **Copia de seguridad**: un fichero con todo, menos la URL y el token de Google. Al restaurarlo no se duplica nada.
 
@@ -86,11 +94,15 @@ La URL y el token se guardan solo en tu iPhone. No los subas a GitHub.
 Si cambias `Code.gs` más adelante, copiar el código a Apps Script desde GitHub no actualiza por sí solo la aplicación web: **Implementar → Gestionar implementaciones → editar → Versión nueva** y guardar el despliegue. Si no, Google sigue sirviendo la versión anterior.
 
 **La hoja `Urbano`** se crea sola con el primer trayecto. Sus columnas son las de la hoja «Urbano» de la
-plantilla de Excel y van en el mismo orden, de `Fecha` a `Observaciones`, así que se copian y se pegan
+plantilla de Excel y van en el mismo orden, de `Fecha` a `Viaje`, así que se copian y se pegan
 tal cual a partir de la columna `Fecha`. Al final van `id` y `registrado_en`, que usa el script.
 Las columnas se buscan por su nombre: puedes moverlas o añadir las tuyas, pero no cambies los títulos.
 
-`¿Km estimados?` es «Sí» si marcaste «Km a ojo» o si la línea solo tiene distancias aproximadas (≈).
+`Pago` lleva un número si es el precio del billete y un texto si es un abono.
+
+> **¿Ya tenías la hoja `Urbano` con las columnas del 1 de enero de 2027** (motivo, sentado, ocupación…)? Borra esa hoja
+> en Google y pulsa en la app **Google Sheets → Configuración → Volver a enviar todo lo de 2027**. Se crea otra vez con
+> las columnas buenas. Si no la borras, las antiguas se quedan y las nuevas se añaden al final.
 
 **El resto de hojas** (`Coche`, `Tren`, `Autobús`, `Avión`, `Otros`, `A pie`, `Viajes`, `Abonos` y `Gastos coche`)
 funcionan igual: se crean con el primer registro y llevan las columnas de su hoja en la plantilla, en el mismo orden.

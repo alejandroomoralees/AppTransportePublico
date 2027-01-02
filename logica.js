@@ -286,7 +286,6 @@ function nombreEmpresa({ tipo, ciudad }) {
 function camposUrbano(t) {
   const num = (v) => (v === null || v === undefined || v === "" ? "" : Number(v));
   const txt = (v) => String(v ?? "");
-  const km = num(t.km);
   return [
     ["Fecha", t.fecha, "fecha"],
     ["Tiempo de espera (min)", num(t.espera), "numero"],
@@ -295,21 +294,11 @@ function camposUrbano(t) {
     ["Empresa", nombreEmpresa(t), "texto"],
     ["Parada de salida", nombreLimpio(t.origen), "texto"],
     ["Línea", txt(t.lineaCodigo), "texto"],
-    ["¿Transbordo?", txt(t.transbordo), "texto"],
-    ["¿A qué línea?", txt(t.transbordoLinea), "texto"],
     ["Parada de llegada", nombreLimpio(t.destino), "texto"],
-    ["Distancia (km)", km, "numero"],
+    ["Distancia (km)", num(t.km), "numero"],
     ["Hora", txt(t.hora), "hora"],
-    ["¿El primero que pasó?", txt(t.primero), "texto"],
-    ["¿Sentado?", txt(t.sentado), "texto"],
-    ["Ocupación (1-3)", num(t.ocupacion), "numero"],
-    ["¿Km estimados?", km === "" ? "" : t.aprox || t.kmOjo === "Sí" ? "Sí" : "No", "texto"],
-    ["Motivo", txt(t.motivo), "texto"],
+    ["Pago", t.pago ?? "", typeof t.pago === "number" ? "numero" : "texto"],     // el precio del billete o el nombre del abono
     ["Viaje", txt(t.viaje), "texto"],
-    ["Pago", txt(t.pago), "texto"],
-    ["¿Qué abono?", txt(t.abono), "texto"],
-    ["Precio (€)", num(t.precio), "numero"],
-    ["Observaciones", txt(t.obs), "texto"],
   ];
 }
 

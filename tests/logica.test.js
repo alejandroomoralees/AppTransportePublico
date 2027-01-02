@@ -121,14 +121,14 @@ test("una línea sin color tiene una insignia visible", () => {
 /* ---------- CSV ---------- */
 
 test("el CSV lleva las columnas de la hoja, con «;» y coma decimal", () => {
-  const t = { fecha: "2027-01-10", tipo: "Autobús", ciudad: "Cádiz", lineaCodigo: "1", origen: "A", destino: 'B "sur"', espera: 0, trayecto: null, km: 4.5, aprox: true };
+  const t = { fecha: "2027-01-10", tipo: "Autobús", ciudad: "Cádiz", lineaCodigo: "1", origen: "A", destino: 'B "sur"', espera: 0, trayecto: null, km: 4.5, pago: 1.5 };
   const [cab, f1] = aCsv([t]).split("\r\n").map((l) => l.split(";"));
   const dato = (columna) => f1[cab.indexOf(columna)];
   assert.deepEqual(cab, L.camposUrbano({}).map(([c]) => c));
   assert.equal(f1.length, cab.length);
   assert.equal(dato("Distancia (km)"), '"4,5"');
   assert.equal(dato("Parada de llegada"), '"B ""sur"""');
-  assert.equal(dato("¿Km estimados?"), '"Sí"');
+  assert.equal(dato("Pago"), '"1,5"');
 });
 
 /* ---------- Columnas de la hoja «Urbano» ---------- */
@@ -137,23 +137,21 @@ const columnasDe = (t) => Object.fromEntries(L.camposUrbano(t).map(([c, v]) => [
 
 test("las columnas siguen el orden de la plantilla de Excel", () => {
   assert.deepEqual(L.camposUrbano({}).map(([c]) => c), [
-    "Fecha", "Tiempo de espera (min)", "Duración (min)", "Tipo", "Empresa", "Parada de salida", "Línea", "¿Transbordo?",
-    "¿A qué línea?", "Parada de llegada", "Distancia (km)", "Hora", "¿El primero que pasó?", "¿Sentado?", "Ocupación (1-3)",
-    "¿Km estimados?", "Motivo", "Viaje", "Pago", "¿Qué abono?", "Precio (€)", "Observaciones",
+    "Fecha", "Tiempo de espera (min)", "Duración (min)", "Tipo", "Empresa", "Parada de salida", "Línea",
+    "Parada de llegada", "Distancia (km)", "Hora", "Pago", "Viaje",
   ]);
 });
 
 test("lo que no se sabe va vacío y el cero se conserva", () => {
   const vacio = columnasDe({ fecha: "2027-01-10", espera: null, trayecto: undefined, km: null });
-  for (const c of ["Tiempo de espera (min)", "Duración (min)", "Distancia (km)", "¿Km estimados?", "¿El primero que pasó?", "Hora", "Precio (€)"]) assert.equal(vacio[c], "", c);
+  for (const c of ["Tiempo de espera (min)", "Duración (min)", "Distancia (km)", "Hora", "Pago", "Viaje"]) assert.equal(vacio[c], "", c);
   const cero = columnasDe({ espera: 0, trayecto: 7, km: 3 });
-  assert.deepEqual([cero["Tiempo de espera (min)"], cero["Duración (min)"], cero["¿Km estimados?"]], [0, 7, "No"]);
+  assert.deepEqual([cero["Tiempo de espera (min)"], cero["Duración (min)"]], [0, 7]);
 });
 
-test("los km a ojo o aproximados se marcan como estimados", () => {
-  assert.equal(columnasDe({ km: 3, kmOjo: "Sí" })["¿Km estimados?"], "Sí");
-  assert.equal(columnasDe({ km: 3, kmOjo: "No" })["¿Km estimados?"], "No");
-  assert.equal(columnasDe({ km: 3, aprox: true })["¿Km estimados?"], "Sí");
+test("el pago es un número si es un billete y un texto si es un abono", () => {
+  const pago = (v) => L.camposUrbano({ pago: v }).find(([c]) => c === "Pago");
+  assert.deepEqual([pago(1.5), pago(0), pago("Abono Joven"), pago(undefined)], [["Pago", 1.5, "numero"], ["Pago", 0, "numero"], ["Pago", "Abono Joven", "texto"], ["Pago", "", "texto"]]);
 });
 
 test("tipo y empresa salen con los nombres de la plantilla", () => {
