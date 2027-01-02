@@ -1,21 +1,44 @@
 # Mis trayectos
 
-PWA para registrar trayectos en transporte público (fecha y hora, operador, línea, sentido,
-paradas, km reales, tiempo de espera y de trayecto, motivo, pago). Funciona offline y guarda los
-datos solo en tu iPhone (localStorage).
+PWA para registrar todos los trayectos del año: urbano, coche, tren, autobús, avión, barco, taxi, bici y a pie.
+Funciona offline y guarda los datos solo en tu iPhone (localStorage).
+
+Arriba se elige qué se apunta. **Urbano** es el formulario de metro, tranvía, Cercanías y autobús de ciudad,
+con sus líneas, paradas y km reales:
 
 - **Cronómetro**: marca cuándo empiezas a esperar, cuándo subes y cuándo bajas, y rellena la hora
   y los minutos. Sigue contando aunque se cierre la app.
 - **Lo que no sabes se deja vacío**: un 0 o un No son respuestas, y vacío es «no lo sé».
-- **Más datos**, todos opcionales: motivo, si cogiste el primero que pasó, viaje o escapada, si ibas
-  sentado, ocupación, transbordo, pago y observaciones. El pago se recuerda por operador.
+- **Pago en una casilla**: el precio del billete o uno de los abonos registrados. Se recuerda por operador.
+- **Un transbordo son dos trayectos** seguidos.
 - **Editar**: cualquier trayecto guardado se puede corregir, y la corrección actualiza su fila en la hoja.
 - **Ciudad**: con permiso de ubicación se elige sola y solo aparecen sus transportes. También se
-  puede elegir a mano. La posición no se guarda ni se envía.
+  puede elegir a mano. Para esto la posición no se guarda ni se envía.
 - **Línea y paradas con buscador**: por número o nombre, sin importar tildes. Las paradas salen
   dibujadas sobre la línea, con la más cercana señalada y los km hasta cada destino.
 - **Repetir un trayecto**: los más habituales de la ciudad se rellenan con un toque.
-- **Resumen por año**: totales, trayectos por mes, por transporte y líneas más usadas.
+- **Resumen por año**: totales, gasto, pasos, trayectos por mes, por transporte y líneas más usadas.
+
+El resto de medios y de fichas comparten otro formulario:
+
+- **Coche**: solo pide la matrícula, con las más usadas a mano. La salida se pone sola si estás en un sitio conocido
+  o, si no, donde acabó el último viaje de ese coche.
+- **Trazas de OsmAnd**: en coche, tren, autobús y otros, la app da el nombre para la traza de GPS: `1234#3` es el tercer
+  viaje del coche `1234…`, y los demás van como `TREN#1`, `BUS#1`, `BARCO#1`, `TAXI#1`, `BICI#1`… Con él se sabe a qué
+  fila corresponde cada traza. En coche, los km y la duración salen de ella.
+- **«Aquí»** pone el sitio en el que estás. La primera vez se le da nombre y queda aprendido, en el iPhone.
+- **Tren, autobús, avión y otros**: un botón «Ahora» en cada hora. El retraso, la duración y la velocidad salen solos.
+  En los vuelos, cada hora es la local de su aeropuerto, y sin km cuenta la línea recta.
+- **Gastos del coche**: quién pagó y entre quiénes se reparte, a partes iguales. «Cuentas» dice quién te debe y a quién
+  debes, y «Saldar» prepara el Bizum que lo pone a cero (no cuenta como gasto). Con dos repostajes con cuentakilómetros
+  sale lo que gasta cada coche.
+- **Viajes**: agrupan trayectos. Se crean al vuelo desde cualquier trayecto y, si tienen fechas, se ponen solos esos días.
+- **Abonos**: cuántos trayectos llevas con cada uno y a cuánto sale cada trayecto.
+- **Nada se pierde a medias**: lo escrito sin guardar sigue ahí al volver a abrir la app.
+- **Por completar**: un billete se puede guardar antes de viajar. El día del viaje aparece arriba con lo que falta.
+- **Aprende**: matrículas, personas, sitios y km salen de lo que ya has apuntado. El código es público, así que esas
+  listas no están en él: viven en el iPhone.
+- **Copia de seguridad**: un fichero con todo, menos la URL y el token de Google. Al restaurarlo no se duplica nada.
 
 ## Publicar en GitHub Pages
 
@@ -71,13 +94,22 @@ La URL y el token se guardan solo en tu iPhone. No los subas a GitHub.
 Si cambias `Code.gs` más adelante, copiar el código a Apps Script desde GitHub no actualiza por sí solo la aplicación web: **Implementar → Gestionar implementaciones → editar → Versión nueva** y guardar el despliegue. Si no, Google sigue sirviendo la versión anterior.
 
 **La hoja `Urbano`** se crea sola con el primer trayecto. Sus columnas son las de la hoja «Urbano» de la
-plantilla de Excel y van en el mismo orden, de `Fecha` a `Observaciones`, así que se copian y se pegan
+plantilla de Excel y van en el mismo orden, de `Fecha` a `Viaje`, así que se copian y se pegan
 tal cual a partir de la columna `Fecha`. Al final van `id` y `registrado_en`, que usa el script.
 Las columnas se buscan por su nombre: puedes moverlas o añadir las tuyas, pero no cambies los títulos.
 
-`¿Km estimados?` es «Sí» si marcaste «Km a ojo» o si la línea solo tiene distancias aproximadas (≈).
+`Pago` lleva un número si es el precio del billete y un texto si es un abono.
 
+> **¿Ya tenías la hoja `Urbano` con las columnas del 1 de enero de 2027** (motivo, sentado, ocupación…)? Borra esa hoja
+> en Google y pulsa en la app **Google Sheets → Configuración → Volver a enviar todo lo de 2027**. Se crea otra vez con
+> las columnas buenas. Si no la borras, las antiguas se quedan y las nuevas se añaden al final.
+
+**El resto de hojas** (`Coche`, `Tren`, `Autobús`, `Avión`, `Otros`, `A pie`, `Viajes`, `Abonos` y `Gastos coche`)
+funcionan igual: se crean con el primer registro y llevan las columnas de su hoja en la plantilla, en el mismo orden.
 La app manda los nombres de las columnas, así que el script no hay que cambiarlo cuando se añadan más.
+
+En `A pie` hay una fila por día, en el orden en que llegan, y la plantilla ya trae puestos los 365 días. Antes de copiarla,
+ordénala por `Fecha`, comprueba que no falta ninguno y pega desde la columna `Pasos`. Los pasos pueden llegar solos con un atajo del iPhone (instrucciones en la app, en Pasos).
 
 La hoja `Trayectos`, de la primera versión, tiene otras columnas y se conserva con los datos de 2026.
 
@@ -233,6 +265,13 @@ Dos filas opcionales para casos puntuales:
   última parada de ese sentido (ejemplo: la línea 1 de Cádiz se llama «Cortadura», aunque esa
   parada no sea ni la primera del sentido de ida ni la última del de vuelta).
 
+### Regenerar los aeropuertos
+
+```bash
+pip install airportsdata
+python3 scripts/build_airports.py
+```
+
 ## Añadir otro operador
 
 1. Genera su JSON con el script que corresponda y guárdalo en `data/`.
@@ -248,8 +287,9 @@ python3 -m unittest discover tests     # generadores de datos
 ```
 
 No hay que instalar nada más que Node y Python. GitHub los ejecuta también en cada pull request.
-Los cálculos (km, nombres de los sentidos, colores, CSV) están en `logica.js`; `app.js` se ocupa
-de la pantalla, el almacenamiento y la sincronización.
+Los cálculos del urbano (km, nombres de los sentidos, colores, CSV) están en `logica.js`; `app.js` se ocupa
+de su pantalla, del resumen, del historial y de la sincronización. El resto de medios se define en `medios.js`
+(campos, listas y cálculos) y `formularios.js` los dibuja: para añadir un dato basta con añadirlo en `medios.js`.
 
 ## Actualizar la app tras cambios
 

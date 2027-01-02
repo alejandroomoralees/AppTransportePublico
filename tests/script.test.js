@@ -6,7 +6,7 @@ const { crearScript } = require("./appsScript.js");
 const { camposUrbano } = require("../logica.js");
 
 const TRAYECTO = { fecha: "2027-01-05", tipo: "Metro", ciudad: "Metro de Madrid", lineaCodigo: "6", origen: "ARGÜELLES", destino: "PRÍNCIPE PÍO",
-  km: 1.5, espera: 0, trayecto: null, hora: "08:42", primero: "Sí", motivo: "Trabajo" };
+  km: 1.5, espera: 0, trayecto: null, hora: "08:42", pago: "Abono Joven", viaje: "Sierra" };
 const guardar = (id, t) => ({ accion: "guardar", hoja: "Urbano", id, campos: camposUrbano(t) });
 const fila = (hoja, n) => Object.fromEntries(hoja.celdas[0].map((c, i) => [c, hoja.celdas[n - 1][i] ?? ""]));
 
@@ -26,10 +26,10 @@ test("repetir un envío no duplica la fila y una corrección la actualiza", () =
   const { hojas, enviar } = crearScript("t");
   enviar(guardar("a", TRAYECTO)); enviar(guardar("b", TRAYECTO));
   const registrado = fila(hojas.Urbano, 2).registrado_en;
-  assert.equal(enviar(guardar("a", { ...TRAYECTO, espera: 5, motivo: "" })).nueva, false);
+  assert.equal(enviar(guardar("a", { ...TRAYECTO, espera: 5, pago: 1.5, viaje: "" })).nueva, false);
   assert.equal(hojas.Urbano.getLastRow(), 3);
   const f = fila(hojas.Urbano, 2);
-  assert.deepEqual([f["Tiempo de espera (min)"], f.Motivo, f.registrado_en], [5, "", registrado]);
+  assert.deepEqual([f["Tiempo de espera (min)"], f.Pago, f.Viaje, f.registrado_en], [5, 1.5, "", registrado]);
   assert.equal(fila(hojas.Urbano, 3)["Tiempo de espera (min)"], 0);
 });
 
@@ -57,8 +57,8 @@ test("rechaza un token o una hoja que no son, y no ejecuta fórmulas", () => {
   assert.deepEqual(enviar({ ...guardar("a", TRAYECTO), token: "x" }), { ok: false, error: "token" });
   assert.deepEqual(enviar({ ...guardar("a", TRAYECTO), hoja: "Nóminas" }), { ok: false, error: "datos" });
   assert.deepEqual(Object.keys(hojas), []);
-  enviar(guardar("a", { ...TRAYECTO, obs: "=1+1" }));
-  assert.equal(fila(hojas.Urbano, 2).Observaciones, "'=1+1");
+  enviar(guardar("a", { ...TRAYECTO, viaje: "=1+1" }));
+  assert.equal(fila(hojas.Urbano, 2).Viaje, "'=1+1");
 });
 
 test("sigue aceptando los envíos de la versión anterior de la app", () => {

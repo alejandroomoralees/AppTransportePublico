@@ -5,17 +5,19 @@ const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const path = require("node:path");
 const { etiquetasSentidos, zonaCercana, ZONAS } = require("../logica.js");
+const { MEDIOS } = require("../medios.js");
 
 const RAIZ = path.join(__dirname, "..");
 const leer = (f) => fs.readFileSync(path.join(RAIZ, f), "utf8");
 const ficheros = fs.readdirSync(path.join(RAIZ, "data")).filter((f) => f.endsWith(".json")).map((f) => "data/" + f);
+const deOperadores = ficheros.filter((f) => f !== "data/aeropuertos.json");       // los que tienen líneas y paradas
 
 function* todosLosSentidos(datos) {
   for (const ruta of Object.values(datos.routes))
     for (const [clave, sentido] of Object.entries(ruta.dirs)) yield [ruta.code + "/" + clave, sentido];
 }
 
-for (const f of ficheros) {
+for (const f of deOperadores) {
   const datos = JSON.parse(leer(f));
 
   test(`${f}: cada sentido tiene paradas que existen y metros que no retroceden`, () => {
@@ -72,17 +74,25 @@ for (const f of ficheros) {
 test("la app funciona sin conexión: sw.js guarda todos los ficheros que se usan", () => {
   const guardados = leer("sw.js").match(/const ARCHIVOS = \[([\s\S]*?)\];/)[1].match(/"[^"]+"/g).map((s) => s.slice(1, -1));
   const usados = [
-    ...leer("app.js").matchAll(/"((?:data|icons)\/[^"]+)"/g),
+    ...(leer("app.js") + leer("formularios.js")).matchAll(/"((?:data|icons)\/[^"]+)"/g),
     ...leer("index.html").matchAll(/(?:src|href)="((?!https?:|#)[^"]+)"/g),
-  ].map((m) => m[1]);
+  ].map((m) => m[1]).concat(["urbano", ...Object.values(MEDIOS).map((m) => m.icono)].map((i) => `icons/transport/${i}.svg`));
   for (const f of guardados.filter((g) => g !== "./")) assert.ok(fs.existsSync(path.join(RAIZ, f)), "no existe " + f);
   assert.deepEqual([...new Set(usados)].filter((u) => !guardados.includes(u)), []);
   assert.deepEqual(ficheros.filter((f) => !usados.includes(f)), [], "datos que la app no usa");
 });
 
+test("cada aeropuerto tiene nombre, huso y coordenadas", () => {
+  const { husos, aeropuertos } = JSON.parse(leer("data/aeropuertos.json"));
+  const malos = Object.entries(aeropuertos).filter(([c, [nombre, pais, huso, lat, lon]]) =>
+    !/^[A-Z0-9]{3}$/.test(c) || !nombre || !/^[A-Z]{2}$/.test(pais) || !husos[huso] || Math.abs(lat) > 90 || Math.abs(lon) > 180);
+  assert.deepEqual(malos, []);
+  husos.forEach((h) => new Intl.DateTimeFormat("es-ES", { timeZone: h }));
+});
+
 test("estando en cualquier parada se detecta la ciudad de su operador", () => {
   const operadores = [...leer("app.js").matchAll(/zona: "([^"]+)", data: "([^"]+)"/g)];
-  assert.deepEqual(operadores.map((m) => m[2]).sort(), ficheros, "operadores sin zona");
+  assert.deepEqual(operadores.map((m) => m[2]).sort(), deOperadores, "operadores sin zona");
   for (const [, zona, f] of operadores) {
     assert.ok(ZONAS[zona], zona + " no está en ZONAS");
     const fuera = Object.values(JSON.parse(leer(f)).stops).filter(([, lat, lon]) => zonaCercana(lat, lon) !== zona);
