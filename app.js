@@ -720,6 +720,7 @@ $("cancelarEdicion").addEventListener("click", terminarEdicion);
 
 const VERSION_SCRIPT = 2;    // la que necesita la app; la da Code.gs
 
+const COLUMNAS_KEY = "trayectos.columnas.v1", COLUMNAS_VERSION = 2;
 const CFG_KEY = "trayectos.sheets.v1";
 const ui = {
   estado: $("syncEstado"), sync: $("sincronizarAhora"), url: $("sheetUrl"),
@@ -735,9 +736,14 @@ const configurado = () => { const c = cfgLeer(); return !!(c.url && c.token); };
 // Los trayectos guardados antes de existir la sincronización NO se suben:
 // se marcan con sync = "no" y no vuelven a considerarse.
 // Los de 2027 que ya se subieron a la hoja antigua («Trayectos») se mandan también a la de «Urbano».
+// Si cambian las columnas que se mandan (COLUMNAS_VERSION), los registros se reenvían una vez para completarlas.
 function migrar() {
   const lista = leer();
   let cambio = false;
+  if (Number(localStorage.getItem(COLUMNAS_KEY)) < COLUMNAS_VERSION) {
+    escribirRegistros(leerRegistros().map((r) => (r.sync === true ? { ...r, sync: false } : r)));
+    localStorage.setItem(COLUMNAS_KEY, COLUMNAS_VERSION);
+  }
   lista.forEach((t) => {
     if (t.sync === undefined) { t.sync = "no"; cambio = true; }
     if (t.sync === true && !t.hoja && t.fecha >= "2027-01-01") { t.sync = false; cambio = true; }

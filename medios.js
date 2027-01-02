@@ -372,12 +372,22 @@ function limpiar(hoja, d, calc) {
 
 const tipoDe = (c, v) => (c.t !== "pago" ? c.t : typeof v === "number" ? "numero" : "texto");
 
+// Lo que la app calcula se manda también, al final: con ello se hacen los resúmenes de Google sin repetir allí los
+// husos horarios, las líneas rectas ni el reparto de gastos.
+const TIEMPOS = [["Duración (min)", (r) => r.calc.min], ["Retraso (min)", (r) => r.calc.retraso]];
+const CALCULADAS = {
+  "Tren": TIEMPOS, "Autobús": TIEMPOS, "Otros": TIEMPOS,
+  "Avión": [...TIEMPOS, ["Km que cuentan", (r) => r.calc.km]],
+  "Gastos coche": [["A cada uno (€)", (r) => reparto(r.datos).cada], ["Mi parte (€)", (r) => reparto(r.datos).mia]],
+};
+
 // [columna, valor, tipo] para la hoja. En los pasos solo va lo que se sabe: así la ciudad puesta en la app y los
 // pasos que manda el atajo del iPhone se juntan en la misma fila, sin borrarse.
 function camposRegistro(r) {
   return MEDIOS[r.hoja].campos
     .map((c) => [c.c, vacio(r.datos[c.c]) ? "" : r.datos[c.c], tipoDe(c, r.datos[c.c])])
-    .filter(([, v]) => r.hoja !== "A pie" || v !== "");
+    .filter(([, v]) => r.hoja !== "A pie" || v !== "")
+    .concat((CALCULADAS[r.hoja] || []).map(([c, f]) => [c, r.hoja === "Gastos coche" || r.calc ? f(r) ?? "" : "", "numero"]));
 }
 
 // Los pasos son uno por día: el id sale de la fecha, igual que en el atajo.
@@ -687,7 +697,7 @@ function textoAtajo(token) {
 }
 
 if (typeof module !== "undefined") module.exports = {
-  MEDIOS, TRAYECTOS, LISTAS_BASE, YO, AJUSTE, campoDe, fechaDe, desfase, minutosEntre, minutosRetraso, horaEn, lineaRecta, husoDe, calcular, queFalta, limpiar, camposRegistro,
+  MEDIOS, TRAYECTOS, CALCULADAS, LISTAS_BASE, YO, AJUSTE, campoDe, fechaDe, desfase, minutosEntre, minutosRetraso, horaEn, lineaRecta, husoDe, calcular, queFalta, limpiar, camposRegistro,
   idPasos, leerPago, textoPago, pagoAntiguo, abonosPara, normalizarMatricula, prefijoMatricula, siguienteTraza, sitioCercano, conSitio, reparto, saldos, cuentasCoches, opcionesDe, ultimoDe, kmConocidos,
   viajeDeFecha, viajesPor, sumaViaje, rutasRepetibles, diaSinPasos, comoTrayecto, usosAbono, extras, describir, textoRetraso, aCsvRegistros, unir, leerCopia, textoAtajo,
 };

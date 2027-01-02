@@ -91,6 +91,22 @@ Los trayectos guardados antes de activar esto no se suben.
 
 La URL y el token se guardan solo en tu iPhone. No los subas a GitHub.
 
+**4. Los resúmenes, en la misma hoja** (opcional)
+
+`google-apps-script/Resumen.gs` crea en tu hoja de Google las pestañas `Resumen`, `Cuentas`, `Coches`, `Viajes y abonos`
+y `Rankings`. Son fórmulas: se actualizan solas con cada trayecto que manda la app, sin exportar ni copiar nada.
+
+1. En la hoja: **Extensiones → Apps Script → ＋ (junto a «Archivos») → Secuencia de comandos**. Llámalo `Resumen` y pega el
+   archivo entero. `Code.gs` y el token no se tocan, y no hay que volver a implementar.
+2. Guarda, elige **crearResumenes** en el desplegable de arriba y pulsa **Ejecutar**. La primera vez pide permiso.
+3. Al acabar avisa de si hay alguna celda con error.
+
+Se puede repetir cuando quieras; al volver a abrir la hoja lo tienes también en el menú **Mis trayectos → Rehacer los
+resúmenes**. Hazlo si borras, cambias de nombre o reordenas alguna hoja y las fórmulas dan error. Solo se conservan el año
+de `Resumen` y la tabla «Tus coches» de `Coches`, donde escribes qué coche es cada matrícula: el resto se vuelve a crear.
+
+No importes la plantilla de Excel en ese mismo archivo: sus pestañas se llaman igual y la app escribiría en ellas.
+
 Si cambias `Code.gs` más adelante, copiar el código a Apps Script desde GitHub no actualiza por sí solo la aplicación web: **Implementar → Gestionar implementaciones → editar → Versión nueva** y guardar el despliegue. Si no, Google sigue sirviendo la versión anterior.
 
 **La hoja `Urbano`** se crea sola con el primer trayecto. Sus columnas son las de la hoja «Urbano» de la
@@ -106,6 +122,7 @@ Las columnas se buscan por su nombre: puedes moverlas o añadir las tuyas, pero 
 
 **El resto de hojas** (`Coche`, `Tren`, `Autobús`, `Avión`, `Otros`, `A pie`, `Viajes`, `Abonos` y `Gastos coche`)
 funcionan igual: se crean con el primer registro y llevan las columnas de su hoja en la plantilla, en el mismo orden.
+Al final van las que calcula la app (duración, retraso, km que cuentan y reparto de gastos), que son las que usan los resúmenes.
 La app manda los nombres de las columnas, así que el script no hay que cambiarlo cuando se añadan más.
 
 En `A pie` hay una fila por día, en el orden en que llegan, y la plantilla ya trae puestos los 365 días. Antes de copiarla,
